@@ -1,4 +1,4 @@
-# Workspace (stage 1: foundation)
+# Workspace (stage 2: DeepSeek chat)
 
 Model-independent AI workspace for study, research and productivity. Capacitor + React + TypeScript.
 

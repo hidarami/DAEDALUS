@@ -1,42 +1,65 @@
-import { useState } from "react";
-import { Menu, ChevronDown, Bookmark, Plus, Mic, ArrowUp, KeyRound } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Menu, ChevronDown, Bookmark, Plus, Mic, ArrowUp, Square, KeyRound } from "lucide-react";
 import type { ModelDef, Thinking } from "../providers/registry";
+import type { Msg } from "../providers/chat";
+import { Message } from "../components/Message";
 
-interface Props { model: ModelDef; thinking: Thinking; temporary: boolean; hasKey: boolean; onMenu: () => void; onModel: () => void; onKeys: () => void }
-const STARTERS = ["Transcribe pages from my textbook", "Make a reviewer from my notes", "Quiz me on a topic"];
+interface Props {
+  model: ModelDef; thinking: Thinking; temporary: boolean; hasKey: boolean;
+  msgs: Msg[]; busy: boolean; send: (t: string) => void; stop: () => void; regenerate: () => void; togglePin: (id: string) => void;
+  onMenu: () => void; onModel: () => void; onKeys: () => void;
+}
+const STARTERS = ["Explain photosynthesis simply", "Make a study plan for a week", "Quiz me on the Cold War"];
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-export function ChatScreen({ model, thinking, temporary, hasKey, onMenu, onModel, onKeys }: Props) {
+export function ChatScreen(p: Props) {
   const [text, setText] = useState("");
+  const [onlyPinned, setOnlyPinned] = useState(false);
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [p.msgs]);
+  const shown = onlyPinned ? p.msgs.filter(m => m.pinned) : p.msgs;
+  const submit = () => { const t = text.trim(); if (!t || !p.hasKey || p.busy) return; p.send(t); setText(""); };
+
   return (
     <>
       <header className="topbar">
-        <button className="ib" aria-label="Open menu" onClick={onMenu}><Menu size={22} strokeWidth={1.5} /></button>
-        <button className="pill" onClick={onModel} aria-label="Choose model and thinking">{model.name}<ChevronDown size={14} aria-hidden /></button>
-        <button className="ib" aria-label="Pinned messages"><Bookmark size={20} strokeWidth={1.5} /></button>
+        <button className="ib" aria-label="Open menu" onClick={p.onMenu}><Menu size={22} strokeWidth={1.5} /></button>
+        <button className="pill" onClick={p.onModel} aria-label="Choose model and thinking">{p.model.name}<ChevronDown size={14} aria-hidden /></button>
+        <button className="ib" aria-label="Show pinned messages only" aria-pressed={onlyPinned} onClick={() => setOnlyPinned(v => !v)}><Bookmark size={20} strokeWidth={1.5} fill={onlyPinned ? "currentColor" : "none"} /></button>
       </header>
       <main className="scroll">
-        <div className="empty">
-          <h1 className="h1">{temporary ? "Temporary chat" : "What are we studying today?"}</h1>
-          <p className="serif muted">{temporary ? "Nothing here is saved to history or memory." : "Upload pages, ask a question, or start from an idea."}</p>
-          {!hasKey && (
-            <div className="notice" role="status">
-              <KeyRound size={18} strokeWidth={1.5} aria-hidden style={{ marginTop: 2, flexShrink: 0 }} />
-              <div><strong>Connect {model.name} to start</strong><span className="muted">Add your API key. It stays on this device.</span>
-                <div style={{ marginTop: 8 }}><button className="btn" style={{ height: 36 }} onClick={onKeys}>Add API key</button></div></div>
-            </div>
-          )}
-          <div className="chips">{STARTERS.map(s => <button key={s} className="chip" onClick={() => setText(s)}>{s}</button>)}</div>
-        </div>
+        {p.msgs.length === 0 ? (
+          <div className="empty">
+            <h1 className="h1">{p.temporary ? "Temporary chat" : "What are we studying today?"}</h1>
+            <p className="serif muted">{p.temporary ? "Nothing here is saved to history or memory." : "Ask a question or start from an idea."}</p>
+            {!p.hasKey && (
+              <div className="notice" role="status">
+                <KeyRound size={18} strokeWidth={1.5} aria-hidden style={{ marginTop: 2, flexShrink: 0 }} />
+                <div><strong>Connect DeepSeek to start</strong><span className="muted">Add your API key. It stays on this device.</span>
+                  <div style={{ marginTop: 8 }}><button className="btn" style={{ height: 36 }} onClick={p.onKeys}>Add API key</button></div></div>
+              </div>
+            )}
+            <div className="chips">{STARTERS.map(s => <button key={s} className="chip" onClick={() => setText(s)}>{s}</button>)}</div>
+          </div>
+        ) : (
+          <div className="msgs">
+            {onlyPinned && shown.length === 0 && <p className="faint">No pinned messages in this chat.</p>}
+            {shown.map(m => <Message key={m.id} m={m} last={m === p.msgs[p.msgs.length - 1]} busy={p.busy}
+              onRegenerate={p.regenerate} onPin={() => p.togglePin(m.id)} onKeys={p.onKeys} />)}
+            <div ref={end} />
+          </div>
+        )}
       </main>
-      <form className="composer" onSubmit={e => e.preventDefault()}>
+      <form className="composer" onSubmit={e => { e.preventDefault(); submit(); }}>
         <textarea rows={1} value={text} onChange={e => setText(e.target.value)} placeholder="Message" aria-label="Message" />
         <div className="composer-row">
-          <button type="button" className="ib" aria-label="Attach files or photos"><Plus size={20} strokeWidth={1.5} /></button>
-          <button type="button" className="pill" onClick={onModel}>Thinking · {cap(thinking)}</button>
+          <button type="button" className="ib" aria-label="Attach files (not built yet)" disabled><Plus size={20} strokeWidth={1.5} /></button>
+          <button type="button" className="pill" onClick={p.onModel}>Thinking · {cap(p.thinking)}</button>
           <span className="grow" />
-          <button type="button" className="ib" aria-label="Voice input"><Mic size={20} strokeWidth={1.5} /></button>
-          <button type="submit" className="send" aria-label="Send" disabled={!text.trim() || !hasKey}><ArrowUp size={20} /></button>
+          <button type="button" className="ib" aria-label="Voice input (not built yet)" disabled><Mic size={20} strokeWidth={1.5} /></button>
+          {p.busy
+            ? <button type="button" className="send" aria-label="Stop generating" onClick={p.stop}><Square size={16} fill="currentColor" /></button>
+            : <button type="submit" className="send" aria-label="Send" disabled={!text.trim() || !p.hasKey}><ArrowUp size={20} /></button>}
         </div>
       </form>
     </>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { monthUsage, fmtCost, fmtTok } from "../providers/usage";
 import { MessageSquare, FolderKanban, Library, Shapes, Settings, Plus, Search, Folder } from "lucide-react";
 
 export type View = "chat" | "projects" | "library" | "artifacts" | "settings";
@@ -14,6 +15,7 @@ interface Props { view: View; temporary: boolean; onTemporary: (v: boolean) => v
 
 export function Drawer({ view, temporary, onTemporary, onGo, onNewChat, onClose }: Props) {
   const [q, setQ] = useState("");
+  const u = monthUsage();
   return (
     <>
       <div className="scrim" onClick={onClose} />
@@ -34,8 +36,7 @@ export function Drawer({ view, temporary, onTemporary, onGo, onNewChat, onClose 
         <div className="section"><span className="label">Recents</span></div>
         <p className="faint">Chats you start will appear here.</p>
         <div className="usage">
-          <div style={{ display: "flex", justifyContent: "space-between" }}><span>This month</span><span className="d-observed">$0.00 · 0 tokens</span></div>
-          <div className="meter"><i style={{ width: "0%" }} /></div>
+          <div style={{ display: "flex", justifyContent: "space-between" }}><span>This month</span><span><span className="d-observed">{fmtTok(u.inTok + u.outTok)} tokens</span> · <span className="d-estimate">{fmtCost(u.cost)}</span></span></div>
         </div>
       </aside>
     </>
