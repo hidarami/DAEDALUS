@@ -1,0 +1,44 @@
+/* Design tokens. Values come from the supplied mockup. */
+:root {
+  /* color */
+  --bg: #F0EEE6;          /* app background (ivory) */
+  --surface: #FAF9F5;     /* cards, composer, sheets */
+  --sunken: #E8E4D9;      /* pressed / inset */
+  --line: #E3E0D5;        /* hairlines */
+  --ink: #141413;
+  --ink-2: #3A3936;
+  --muted: #5E5D57;
+  --accent: #B5502F;      /* terracotta, used sparingly */
+  --accent-press: #9A4326;
+  --accent-soft: #F5E1D8;
+  --accent-mid: #E8B49F;
+  --on-accent: #FAF9F5;
+  --danger: #A8321F;
+  --ok: #4C6B3C;
+
+  /* data provenance (observed / source-derived / AI estimate) */
+  --d-observed: var(--ink);
+  --d-source: #2F5D7C;
+  --d-estimate: #8A5A12;
+
+  /* type */
+  --font-sans: "Inter Variable", Inter, system-ui, -apple-system, sans-serif;
+  --font-serif: "Newsreader Variable", Newsreader, Georgia, serif;
+  --fs-xs: 12px; --fs-sm: 13px; --fs-md: 15px; --fs-lg: 17px; --fs-h2: 22px; --fs-h1: 30px;
+  --lh-sans: 1.45; --lh-serif: 1.6;
+
+  /* space (4px grid) */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s10: 40px;
+
+  /* shape */
+  --r-sm: 8px; --r-md: 12px; --r-lg: 18px; --r-pill: 999px;
+
+  /* elevation: borders first, shadow only for things that float */
+  --shadow-float: 0 8px 28px rgba(20, 20, 19, .12);
+  --scrim: rgba(20, 20, 19, .38);
+
+  /* touch */
+  --hit: 44px;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
