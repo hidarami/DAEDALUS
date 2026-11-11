@@ -15,7 +15,7 @@ export function ModelSheet({ model, thinking, onModel, onThinking, onKeys, onClo
             {m.name}<small>{p.name} · {m.note}</small>
           </button>
         )))}
-        <button className="opt" onClick={onKeys}>Add a provider key<small>OpenAI, Claude, Gemini, Grok, Mistral, OpenRouter</small></button>
+        <button className="opt" onClick={onKeys}>API keys<small>Other providers arrive in a later stage</small></button>
         <p className="label" style={{ margin: "16px 0 0" }}>Thinking</p>
         <div className="seg" role="radiogroup" aria-label="Thinking level">
           {THINKING_LEVELS.map(t => (

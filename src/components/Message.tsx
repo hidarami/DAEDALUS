@@ -1,20 +1,30 @@
 import { useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Copy, Check, RefreshCw, Pin } from "lucide-react";
+import { Copy, Check, RefreshCw, Pin, Pencil } from "lucide-react";
 import type { Msg } from "../providers/chat";
 import { fmtCost, fmtTok } from "../providers/usage";
 import { toPlainText } from "../chat/text";
 
 const time = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-interface Props { m: Msg; last: boolean; busy: boolean; onRegenerate: () => void; onPin: () => void; onKeys: () => void }
+interface Props { m: Msg; last: boolean; busy: boolean; onRegenerate: () => void; onPin: () => void; onKeys: () => void; onEdit: (t: string) => void }
 
-export function Message({ m, last, busy, onRegenerate, onPin, onKeys }: Props) {
+export function Message({ m, last, busy, onRegenerate, onPin, onKeys, onEdit }: Props) {
   const [copied, setCopied] = useState(false);
+  const [editing, setEditing] = useState(false); const [draft, setDraft] = useState(m.text);
   const copy = async () => { try { await navigator.clipboard.writeText(toPlainText(m.text)); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked */ } };
 
   if (m.role === "user") return (
-    <div className="msg-user"><p>{m.text}</p><span className="meta">{time(m.ts)}</span></div>
+    <div className={"msg-user" + (editing ? " editing" : "")}>
+      {editing ? (<>
+        <textarea className="edit" value={draft} onChange={e => setDraft(e.target.value)} aria-label="Edit message" rows={3} />
+        <div className="edit-row"><button className="btn" style={{ height: 36 }} onClick={() => { setEditing(false); setDraft(m.text); }}>Cancel</button>
+          <button className="btn primary" style={{ height: 36 }} disabled={!draft.trim()} onClick={() => { setEditing(false); onEdit(draft.trim()); }}>Save and resend</button></div>
+      </>) : (<>
+        <p>{m.text}</p>
+        <span className="meta">{!busy && <button className="ib sm" aria-label="Edit message" onClick={() => { setDraft(m.text); setEditing(true); }}><Pencil size={14} strokeWidth={1.5} /></button>}{time(m.ts)}</span>
+      </>)}
+    </div>
   );
   const streaming = busy && last;
   return (

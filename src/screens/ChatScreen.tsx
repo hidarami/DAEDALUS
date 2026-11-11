@@ -6,7 +6,7 @@ import { Message } from "../components/Message";
 
 interface Props {
   model: ModelDef; thinking: Thinking; temporary: boolean; hasKey: boolean;
-  msgs: Msg[]; busy: boolean; send: (t: string) => void; stop: () => void; regenerate: () => void; togglePin: (id: string) => void;
+  msgs: Msg[]; busy: boolean; send: (t: string) => void; stop: () => void; regenerate: () => void; edit: (id: string, t: string) => void; togglePin: (id: string) => void;
   onMenu: () => void; onModel: () => void; onKeys: () => void;
 }
 const STARTERS = ["Explain photosynthesis simply", "Make a study plan for a week", "Quiz me on the Cold War"];
@@ -45,7 +45,7 @@ export function ChatScreen(p: Props) {
           <div className="msgs">
             {onlyPinned && shown.length === 0 && <p className="faint">No pinned messages in this chat.</p>}
             {shown.map(m => <Message key={m.id} m={m} last={m === p.msgs[p.msgs.length - 1]} busy={p.busy}
-              onRegenerate={p.regenerate} onPin={() => p.togglePin(m.id)} onKeys={p.onKeys} />)}
+              onRegenerate={p.regenerate} onPin={() => p.togglePin(m.id)} onEdit={t => p.edit(m.id, t)} onKeys={p.onKeys} />)}
             <div ref={end} />
           </div>
         )}

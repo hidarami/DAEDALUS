@@ -1,4 +1,4 @@
-import { streamText } from "ai";
+import { generateText, streamText } from "ai";
 import { createDeepSeek } from "@ai-sdk/deepseek";
 import { providerFetch } from "./http";
 import type { ModelDef, Thinking } from "./registry";
@@ -23,12 +23,13 @@ function languageModel(model: ModelDef, key: string, thinking: Thinking) {
 }
 
 export async function streamReply(o: {
-  model: ModelDef; thinking: Thinking; key: string; history: Msg[]; signal: AbortSignal; onText: (t: string) => void;
+  model: ModelDef; thinking: Thinking; key: string; history: Msg[]; system?: string; signal: AbortSignal; onText: (t: string) => void;
 }) {
   let failure: unknown;
   const result = streamText({
     model: languageModel(o.model, o.key, o.thinking),
     messages: o.history.map(m => ({ role: m.role, content: m.text })),
+    system: o.system || undefined,
     abortSignal: o.signal,
     onError: ({ error }) => { failure = error; },
   });
@@ -50,4 +51,13 @@ export function explain(e: unknown, provider = "DeepSeek"): { text: string; need
   }
   if (/fetch|network|load failed/i.test(err?.message ?? "")) return { text: `Couldn't reach ${provider}. Check your connection, then retry.` };
   return { text: err?.message || "Something went wrong. Retry, or check Settings." };
+}
+
+/** Short chat title from the first exchange. Cheap: no thinking, capped output. */
+export async function generateTitle(model: ModelDef, key: string, user: string, assistant: string) {
+  const r = await generateText({
+    model: languageModel(model, key, "off"), maxOutputTokens: 24,
+    prompt: `Write a title of 2 to 6 words for this conversation. Reply with the title only, with no quotes.\n\nUser: ${user.slice(0, 500)}\n\nAssistant: ${assistant.slice(0, 500)}`,
+  });
+  return { title: r.text.trim().replace(/^["'\s]+|["'.\s]+$/g, "").slice(0, 60), inTok: r.usage.inputTokens ?? 0, outTok: r.usage.outputTokens ?? 0 };
 }

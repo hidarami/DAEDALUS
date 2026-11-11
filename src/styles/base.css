@@ -87,10 +87,10 @@ button{background:none;border:0;cursor:pointer;padding:0}
 
 /* messages */
 .msgs{display:flex;flex-direction:column;gap:var(--s6);padding-top:var(--s2)}
-.msg-user{align-self:flex-end;max-width:85%;background:var(--line);padding:var(--s3) var(--s4);border-radius:var(--r-lg);overflow-wrap:anywhere}
-.msg-user p{white-space:pre-wrap}
+.msg-user{align-self:flex-end;max-width:85%;display:flex;flex-direction:column;align-items:flex-end;overflow-wrap:anywhere}
+.msg-user p{background:var(--line);padding:var(--s3) var(--s4);border-radius:var(--r-lg);white-space:pre-wrap}
+.msg-user.editing{align-self:stretch;max-width:100%;align-items:stretch}
 .meta{font-size:var(--fs-xs);color:var(--muted)}
-.msg-user .meta{display:block;margin-top:var(--s1);text-align:right}
 .msg-ai{display:flex;flex-direction:column;gap:var(--s2);overflow-wrap:anywhere}
 .actions{display:flex;align-items:center;flex-wrap:wrap;gap:0 var(--s1);margin-left:calc(var(--s2) * -1)}
 .actions .meta{margin-left:var(--s2)}
@@ -109,3 +109,17 @@ button{background:none;border:0;cursor:pointer;padding:0}
 .md a{color:var(--accent);text-underline-offset:3px}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--s4)}
 .panel a{color:var(--accent)}
+
+/* history + editing */
+.drawer-scroll{flex:1;min-height:0;overflow-y:auto;margin:0 calc(var(--s3) * -1);padding:0 var(--s3)}
+.ellip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.grow{flex:1}
+.row[aria-pressed=true],.chat-row[aria-current=true]{background:var(--sunken)}
+.chat-row{padding-right:0;gap:var(--s1)}
+.row-main{text-align:left;min-height:var(--hit);font-size:var(--fs-sm)}
+.chip[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent-mid)}
+.edit,.field{width:100%;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);padding:var(--s3);resize:vertical;outline:0;font-size:var(--fs-md);margin-top:var(--s2)}
+.edit{margin:0}
+.edit-row{display:flex;gap:var(--s2);justify-content:flex-end;margin-top:var(--s2)}
+.msg-user .meta{display:flex;align-items:center;justify-content:flex-end;gap:var(--s1)}
+.msg-user .ib.sm{width:28px;height:28px}

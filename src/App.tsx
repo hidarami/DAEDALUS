@@ -24,7 +24,7 @@ export default function App() {
   const [keyTick, setKeyTick] = useState(0);
   const [, setUsageTick] = useState(0);
   const hasKey = !!getKey(model.provider) && keyTick >= 0;
-  const chat = useChat(model, thinking, () => setUsageTick(t => t + 1));
+  const chat = useChat(model, thinking, temporary, () => setUsageTick(t => t + 1));
   const pickModel = (m: ModelDef) => { setModel(m); setThinking(m.default); };
   const openMenu = () => setDrawer(true);
   const toKeys = () => { setSheet(false); setView("settings"); };
@@ -36,7 +36,9 @@ export default function App() {
         : view === "settings"
           ? <SettingsScreen onMenu={openMenu} onKeyChange={() => setKeyTick(t => t + 1)} />
           : <PlaceholderScreen title={COPY[view][0]} body={COPY[view][1]} onMenu={openMenu} />}
-      {drawer && <Drawer view={view} temporary={temporary} onTemporary={setTemporary} onGo={setView} onNewChat={() => { chat.reset(); setView("chat"); }} onClose={() => setDrawer(false)} />}
+      {drawer && <Drawer view={view} temporary={temporary} activeId={chat.chatId} onTemporary={v => { chat.reset(); setTemporary(v); }} onGo={setView}
+        onNewChat={() => { chat.reset(); setView("chat"); }} onOpenChat={async id => { setTemporary(false); await chat.open(id); setView("chat"); }}
+        onDeleted={id => { if (id === chat.chatId) chat.reset(); }} onClose={() => setDrawer(false)} />}
       {sheet && <ModelSheet model={model} thinking={thinking} onModel={pickModel} onThinking={setThinking} onKeys={toKeys} onClose={() => setSheet(false)} />}
     </div>
   );

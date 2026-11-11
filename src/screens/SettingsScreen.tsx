@@ -3,6 +3,7 @@ import { Menu, Eye, EyeOff } from "lucide-react";
 import { PROVIDERS } from "../providers/registry";
 import { getKey, setKey, removeKey } from "../providers/keys";
 import { providerFetch } from "../providers/http";
+import { getInstructions, setInstructions } from "../providers/prefs";
 import { fmtCost, fmtTok, monthUsage } from "../providers/usage";
 
 const ds = PROVIDERS[0];
@@ -46,6 +47,11 @@ export function SettingsScreen({ onMenu, onKeyChange }: { onMenu: () => void; on
             </div>
             {status && <p role="status" style={{ marginTop: 12, fontSize: 13, color: status.kind === "bad" ? "var(--danger)" : status.kind === "ok" ? "var(--ok)" : "var(--muted)" }}>{status.text}</p>}
             <p className="muted" style={{ fontSize: 13, marginTop: 12 }}>Keys stay on this device. <a href={ds.keyUrl} target="_blank" rel="noreferrer">Get a DeepSeek key</a>. OpenAI, Claude, Gemini, Grok, Mistral and OpenRouter arrive in a later stage.</p>
+          </section>
+          <section className="panel">
+            <h2 className="label">Custom instructions</h2>
+            <textarea className="field" rows={4} defaultValue={getInstructions()} onBlur={e => setInstructions(e.target.value)} placeholder="e.g. Explain simply. Transcribe word for word when I ask." aria-label="Custom instructions" />
+            <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>Sent with every message. Saved when you leave the box.</p>
           </section>
           <section className="panel">
             <h2 className="label">Usage this month</h2>

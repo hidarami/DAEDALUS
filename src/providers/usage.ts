@@ -9,4 +9,4 @@ export const addUsage = (u: Usage) => {
   try { localStorage.setItem(key(), JSON.stringify({ inTok: t.inTok + u.inTok, outTok: t.outTok + u.outTok, cost: t.cost + u.cost })); } catch { /* ignore */ }
 };
 export const fmtTok = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : `${n}`;
-export const fmtCost = (c: number) => c < 0.01 ? `$${c.toFixed(4)}` : `$${c.toFixed(2)}`;
+export const fmtCost = (c: number) => c > 0 && c < 0.0001 ? "<$0.0001" : c < 0.01 ? `$${c.toFixed(4)}` : `$${c.toFixed(2)}`;
