@@ -1,5 +1,6 @@
 import { generateText, streamText } from "ai";
 import { createDeepSeek } from "@ai-sdk/deepseek";
+import { createXai } from "@ai-sdk/xai";
 import { providerFetch } from "./http";
 import type { ModelDef, Thinking } from "./registry";
 
@@ -10,14 +11,18 @@ export interface Msg {
 }
 
 /** The one place that turns (provider, model, thinking) into an AI SDK model. Add providers here. */
-function languageModel(model: ModelDef, key: string, thinking: Thinking) {
+function build(model: ModelDef, key: string, wanted: Thinking) {
+  const thinking = model.thinking.includes(wanted) ? wanted : model.default;
   switch (model.provider) {
     case "deepseek": {
       const patch = (b: Record<string, unknown>) => thinking === "off"
         ? { ...b, thinking: { type: "disabled" } }
         : { ...b, thinking: { type: "enabled" }, reasoning_effort: thinking === "medium" ? "high" : thinking };
-      return createDeepSeek({ apiKey: key, fetch: providerFetch(patch) })(model.id);
+      return { lm: createDeepSeek({ apiKey: key, fetch: providerFetch(patch) })(model.id), options: undefined };
     }
+    case "xai":
+      return { lm: createXai({ apiKey: key, fetch: providerFetch() })(model.id),
+        options: { xai: { reasoningEffort: thinking === "max" ? "xhigh" : thinking } } };
     default: throw new Error(`${model.provider} isn't connected yet`);
   }
 }
@@ -26,8 +31,9 @@ export async function streamReply(o: {
   model: ModelDef; thinking: Thinking; key: string; history: Msg[]; system?: string; signal: AbortSignal; onText: (t: string) => void;
 }) {
   let failure: unknown;
+  const b = build(o.model, o.key, o.thinking);
   const result = streamText({
-    model: languageModel(o.model, o.key, o.thinking),
+    model: b.lm, providerOptions: b.options,
     messages: o.history.map(m => ({ role: m.role, content: m.text })),
     system: o.system || undefined,
     abortSignal: o.signal,
@@ -41,7 +47,7 @@ export async function streamReply(o: {
 }
 
 /** Plain-language error for the person using the app. */
-export function explain(e: unknown, provider = "DeepSeek"): { text: string; needsKey?: boolean } {
+export function explain(e: unknown, provider = "the provider"): { text: string; needsKey?: boolean } {
   const err = e as { statusCode?: number; message?: string };
   switch (err?.statusCode) {
     case 401: return { text: `${provider} rejected the API key. Check it in Settings.`, needsKey: true };
@@ -55,8 +61,9 @@ export function explain(e: unknown, provider = "DeepSeek"): { text: string; need
 
 /** Short chat title from the first exchange. Cheap: no thinking, capped output. */
 export async function generateTitle(model: ModelDef, key: string, user: string, assistant: string) {
+  const b = build(model, key, model.thinking.includes("off") ? "off" : "low"); // cheapest allowed
   const r = await generateText({
-    model: languageModel(model, key, "off"), maxOutputTokens: 24,
+    model: b.lm, providerOptions: b.options, maxOutputTokens: 24,
     prompt: `Write a title of 2 to 6 words for this conversation. Reply with the title only, with no quotes.\n\nUser: ${user.slice(0, 500)}\n\nAssistant: ${assistant.slice(0, 500)}`,
   });
   return { title: r.text.trim().replace(/^["'\s]+|["'.\s]+$/g, "").slice(0, 60), inTok: r.usage.inputTokens ?? 0, outTok: r.usage.outputTokens ?? 0 };

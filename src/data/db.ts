@@ -4,13 +4,22 @@ import type { Msg } from "../providers/chat";
 /** Local database. Later stages add tables (documents, pages, artifacts) as new Dexie versions. */
 export interface Chat { id: string; title: string; folderId?: string; createdAt: number; updatedAt: number; modelId: string }
 export interface Folder { id: string; name: string; createdAt: number }
+export interface Doc { id: string; title: string; createdAt: number; updatedAt: number }
+export type PageStatus = "waiting" | "processing" | "done" | "failed";
+export interface Page {
+  id: string; docId: string; order: number; status: PageStatus; progress: number; error?: string;
+  text?: string; conf?: number;       // OCR output and its average confidence (0-100)
+  blob: Blob; w: number; h: number; bookmarked?: boolean;
+}
 export type StoredMsg = Msg & { chatId: string; seq: number };
 
 class WorkspaceDB extends Dexie {
   chats!: Table<Chat, string>; messages!: Table<StoredMsg, string>; folders!: Table<Folder, string>;
+  docs!: Table<Doc, string>; pages!: Table<Page, string>;
   constructor() {
     super("workspace");
     this.version(1).stores({ chats: "id, folderId, updatedAt", messages: "id, chatId", folders: "id, createdAt" });
+    this.version(2).stores({ docs: "id, updatedAt", pages: "id, docId, [docId+order]" });
   }
 }
 export const db = new WorkspaceDB();
@@ -30,4 +39,8 @@ export async function loadChat(id: string): Promise<Msg[]> {
 }
 export async function deleteChat(id: string) {
   await db.transaction("rw", db.chats, db.messages, async () => { await db.messages.where("chatId").equals(id).delete(); await db.chats.delete(id); });
+}
+
+export async function deleteDoc(id: string) {
+  await db.transaction("rw", db.docs, db.pages, async () => { await db.pages.where("docId").equals(id).delete(); await db.docs.delete(id); });
 }

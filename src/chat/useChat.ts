@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { streamReply, explain, generateTitle, type Msg } from "../providers/chat";
-import { estimateCost, type ModelDef, type Thinking } from "../providers/registry";
+import { estimateCost, providerName, type ModelDef, type Thinking } from "../providers/registry";
 import { getKey } from "../providers/keys";
 import { getInstructions } from "../providers/prefs";
 import { addUsage } from "../providers/usage";
@@ -39,7 +39,7 @@ export function useChat(model: ModelDef, thinking: Thinking, temporary: boolean,
       addUsage(usage); onUsage(); patch({ usage });
     } catch (e) {
       if (ac.signal.aborted) set(cur => cur.filter(m => m.id !== id || m.text)); // keep partial text, drop empty
-      else patch({ error: explain(e, model.provider === "deepseek" ? "DeepSeek" : model.provider) });
+      else patch({ error: explain(e, providerName(model.provider)) });
     } finally {
       setBusy(false); abort.current = null;
       const first = history.length === 1;

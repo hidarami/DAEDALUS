@@ -1,3 +1,4 @@
+import { getKey } from "../providers/keys";
 import { PROVIDERS, THINKING_LEVELS, type ModelDef, type Thinking } from "../providers/registry";
 
 const LABEL: Record<Thinking, string> = { off: "Off", low: "Low", medium: "Med", high: "High", max: "Max", extended: "Ext" };
@@ -12,10 +13,10 @@ export function ModelSheet({ model, thinking, onModel, onThinking, onKeys, onClo
         <p className="label" style={{ marginBottom: 8 }}>Model</p>
         {PROVIDERS.flatMap(p => p.models.map(m => (
           <button key={m.id} className="opt" role="radio" aria-checked={m.id === model.id} onClick={() => onModel(m)}>
-            {m.name}<small>{p.name} · {m.note}</small>
+            {m.name}<small>{p.name} · {m.note}{getKey(p.id) ? "" : " · needs key"}</small>
           </button>
         )))}
-        <button className="opt" onClick={onKeys}>API keys<small>Other providers arrive in a later stage</small></button>
+        <button className="opt" onClick={onKeys}>API keys<small>DeepSeek and Grok connected here. More providers later.</small></button>
         <p className="label" style={{ margin: "16px 0 0" }}>Thinking</p>
         <div className="seg" role="radiogroup" aria-label="Thinking level">
           {THINKING_LEVELS.map(t => (

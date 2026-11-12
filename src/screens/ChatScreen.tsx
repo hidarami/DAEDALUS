@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Menu, ChevronDown, Bookmark, Plus, Mic, ArrowUp, Square, KeyRound } from "lucide-react";
+import { providerName } from "../providers/registry";
 import type { ModelDef, Thinking } from "../providers/registry";
 import type { Msg } from "../providers/chat";
 import { Message } from "../components/Message";
@@ -35,7 +36,7 @@ export function ChatScreen(p: Props) {
             {!p.hasKey && (
               <div className="notice" role="status">
                 <KeyRound size={18} strokeWidth={1.5} aria-hidden style={{ marginTop: 2, flexShrink: 0 }} />
-                <div><strong>Connect DeepSeek to start</strong><span className="muted">Add your API key. It stays on this device.</span>
+                <div><strong>Connect {providerName(p.model.provider)} to start</strong><span className="muted">Add your API key. It stays on this device.</span>
                   <div style={{ marginTop: 8 }}><button className="btn" style={{ height: 36 }} onClick={p.onKeys}>Add API key</button></div></div>
               </div>
             )}

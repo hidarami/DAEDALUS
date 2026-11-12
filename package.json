@@ -6,13 +6,17 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "sync": "npm run build && cap sync android"
+    "sync": "npm run build && cap sync android",
+    "prebuild": "node scripts/copy-ocr.mjs",
+    "predev": "node scripts/copy-ocr.mjs"
   },
   "dependencies": {
     "@ai-sdk/deepseek": "^3.0.84",
+    "@ai-sdk/xai": "^5.0.43",
     "@capacitor/core": "^8.6.0",
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/newsreader": "^5.3.0",
+    "@tesseract.js-data/eng": "^1.0.0",
     "ai": "^7.0.170",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
@@ -20,7 +24,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1"
+    "remark-gfm": "^4.0.1",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@capacitor/android": "^8.6.0",

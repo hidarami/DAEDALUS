@@ -1,4 +1,4 @@
-# Workspace (stage 3: saved chats)
+# Workspace (stage 4: Grok + document workspace)
 
 Model-independent AI workspace for study, research and productivity. Capacitor + React + TypeScript.
 
@@ -16,3 +16,8 @@ If the run fails, open the failed step and copy its log to Claude.
 - `src/styles/tokens.css`: design tokens (colors, type, space, shape) from the mockup
 - `src/providers/registry.ts`: provider and model registry (DeepSeek is the default)
 - `src/components`, `src/screens`: UI
+
+## Notes
+- OCR runs on the device (Tesseract.js, English). `npm run build` copies its engine and language data into `public/ocr` first; that folder is generated, not committed.
+- `scripts/provider-test.ts` and `scripts/xai-test.ts` check the provider adapters offline against mock servers (`npx tsx scripts/<file>`).
+- The workflow file is the version that is known to build; keep it when updating.

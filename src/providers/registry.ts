@@ -25,11 +25,19 @@ export const PROVIDERS: ProviderDef[] = [
   { id: "openai", name: "OpenAI", keyUrl: "https://platform.openai.com/api-keys", baseUrl: "", models: [] },
   { id: "anthropic", name: "Claude", keyUrl: "https://console.anthropic.com/settings/keys", baseUrl: "", models: [] },
   { id: "google", name: "Gemini", keyUrl: "https://aistudio.google.com/apikey", baseUrl: "", models: [] },
-  { id: "xai", name: "Grok", keyUrl: "https://console.x.ai", baseUrl: "", models: [] },
+  // Verified against docs.x.ai on 2026-11-12. Above 200K tokens of context xAI charges higher rates (not modelled).
+  { id: "xai", name: "Grok", keyUrl: "https://console.x.ai/team/default/api-keys", baseUrl: "https://api.x.ai/v1", models: [
+    { id: "grok-4.7", provider: "xai", name: "Grok 4.7", note: "Flagship · sees images", thinking: ["low", "medium", "high", "max"], default: "high", vision: true,
+      peak: { hit: 0.5, miss: 2, out: 6 }, offPeak: { hit: 0.5, miss: 2, out: 6 } }, // "max" is sent as xAI's "xhigh"
+  ]},
   { id: "mistral", name: "Mistral", keyUrl: "https://console.mistral.ai/api-keys", baseUrl: "", models: [] },
   { id: "openrouter", name: "OpenRouter", keyUrl: "https://openrouter.ai/keys", baseUrl: "", models: [] },
 ];
 export const DEFAULT_MODEL = PROVIDERS[0].models[0];
+export const allModels = () => PROVIDERS.flatMap(p => p.models);
+export const providerName = (id: string) => PROVIDERS.find(p => p.id === id)?.name ?? id;
+/** First model whose provider has a key, so the app opens on something that works. */
+export const firstUsableModel = (hasKey: (provider: string) => boolean) => allModels().find(m => hasKey(m.provider)) ?? DEFAULT_MODEL;
 
 /** DeepSeek peak: Mon-Fri 01:00-04:00 and 06:00-10:00 UTC (Chinese public holidays aren't known here). */
 export const isPeak = (d = new Date()) => {
