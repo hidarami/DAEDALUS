@@ -4,10 +4,11 @@ import { createXai } from "@ai-sdk/xai";
 import { providerFetch } from "./http";
 import type { ModelDef, Thinking } from "./registry";
 
+export interface DocRef { id: string; title: string; pages: number }
 export interface Msg {
   id: string; role: "user" | "assistant"; text: string; ts: number;
   pinned?: boolean; error?: { text: string; needsKey?: boolean };
-  model?: string; usage?: { inTok: number; outTok: number; cost: number };
+  model?: string; docs?: DocRef[]; usage?: { inTok: number; outTok: number; cost: number };
 }
 
 /** The one place that turns (provider, model, thinking) into an AI SDK model. Add providers here. */
@@ -67,4 +68,11 @@ export async function generateTitle(model: ModelDef, key: string, user: string, 
     prompt: `Write a title of 2 to 6 words for this conversation. Reply with the title only, with no quotes.\n\nUser: ${user.slice(0, 500)}\n\nAssistant: ${assistant.slice(0, 500)}`,
   });
   return { title: r.text.trim().replace(/^["'\s]+|["'.\s]+$/g, "").slice(0, 60), inTok: r.usage.inputTokens ?? 0, outTok: r.usage.outputTokens ?? 0 };
+}
+
+/** One-shot generation (used to revise artifacts). */
+export async function completeText(o: { model: ModelDef; thinking: Thinking; key: string; system: string; prompt: string; signal?: AbortSignal }) {
+  const b = build(o.model, o.key, o.thinking);
+  const r = await generateText({ model: b.lm, providerOptions: b.options, system: o.system, prompt: o.prompt, abortSignal: o.signal });
+  return { text: r.text, inTok: r.usage.inputTokens ?? 0, outTok: r.usage.outputTokens ?? 0 };
 }

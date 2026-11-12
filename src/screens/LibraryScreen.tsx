@@ -30,7 +30,7 @@ export function LibraryScreen({ onMenu, onNew, onOpen }: { onMenu: () => void; o
         <h1 className="h1">Library</h1>
         <p className="serif muted">{docs.length ? "Your documents. Open one to read, search and bookmark." : "Photograph textbook pages or notes and they become searchable text you can read, quote and reuse."}</p>
         <button className="btn primary" onClick={onNew}><Plus size={18} aria-hidden />New document</button>
-        {docs.length > 0 && <><h2 className="label">Documents</h2><div className="list">{docs.map(d => <DocRow key={d.id} doc={d} onOpen={onOpen} onMore={() => setMore(d)} />)}</div></>}
+        {docs.length > 0 && <><h2 className="eyebrow">Documents</h2><div className="list">{docs.map(d => <DocRow key={d.id} doc={d} onOpen={onOpen} onMore={() => setMore(d)} />)}</div></>}
         <p className="muted" style={{ fontSize: 13 }}>Saved chats, pinned messages and artifacts will join this list in later stages.</p>
       </div></main>
       {more && <DocActions doc={more} onClose={() => setMore(null)} />}

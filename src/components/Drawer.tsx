@@ -38,7 +38,7 @@ export function Drawer({ view, activeId, temporary, onTemporary, onGo, onNewChat
           {NAV.map(({ id, label, Icon }) => <button key={id} aria-current={view === id ? "page" : undefined} onClick={() => { onGo(id); onClose(); }}><Icon size={20} strokeWidth={1.5} aria-hidden />{label}</button>)}
         </nav>
         <div className="drawer-scroll">
-          <div className="section"><span className="label">Folders</span><button className="ib sm" aria-label="New folder" onClick={() => setAdding(a => !a)}><Plus size={16} aria-hidden /></button></div>
+          <div className="section"><span className="eyebrow">Folders</span><button className="ib sm" aria-label="New folder" onClick={() => setAdding(a => !a)}><Plus size={16} aria-hidden /></button></div>
           {adding && <label className="search" style={{ margin: "0 0 4px" }}><input autoFocus value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === "Enter" && addFolder()} onBlur={addFolder} placeholder="Folder name" aria-label="Folder name" /></label>}
           {folders.length === 0 && !adding && <p className="faint">No folders yet</p>}
           {folders.map(f => (
@@ -46,7 +46,7 @@ export function Drawer({ view, activeId, temporary, onTemporary, onGo, onNewChat
               <Folder size={16} strokeWidth={1.5} aria-hidden /><span className="grow ellip">{f.name}</span><span className="muted" style={{ fontSize: 12 }}>{all.filter(c => c.folderId === f.id).length}</span>
             </button>
           ))}
-          <div className="section"><span className="label">{t ? "Results" : folder ? folders.find(f => f.id === folder)?.name ?? "Recents" : "Recents"}</span></div>
+          <div className="section"><span className="eyebrow">{t ? "Results" : folder ? folders.find(f => f.id === folder)?.name ?? "Recents" : "Recents"}</span></div>
           {list.length === 0 && <p className="faint">{t ? "No chats match." : "Chats you start will appear here."}</p>}
           {list.map(c => (
             <div key={c.id} className="row chat-row" aria-current={c.id === activeId ? "true" : undefined}>

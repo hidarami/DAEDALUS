@@ -1,4 +1,4 @@
-# Workspace (stage 4: Grok + document workspace)
+# Workspace (stage 5: artifacts)
 
 Model-independent AI workspace for study, research and productivity. Capacitor + React + TypeScript.
 

@@ -29,7 +29,7 @@ function KeyPanel({ p, onKeyChange }: { p: ProviderDef; onKeyChange: (id: string
   };
   return (
     <section className="panel">
-      <h2 className="label">{p.name} API key</h2>
+      <h2 className="eyebrow">{p.name} API key</h2>
       <div className="search" style={{ height: 44, marginTop: 12 }}>
         <input type={show ? "text" : "password"} value={value} onChange={e => { setValue(e.target.value); setStatus(null); }} placeholder="Paste your API key" aria-label={`${p.name} API key`} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
         <button type="button" className="ib sm" aria-label={show ? "Hide key" : "Show key"} onClick={() => setShow(s => !s)}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
@@ -57,12 +57,12 @@ export function SettingsScreen({ onMenu, onKeyChange }: { onMenu: () => void; on
           {live.map(p => <KeyPanel key={p.id} p={p} onKeyChange={onKeyChange} />)}
           <p className="muted" style={{ fontSize: 13 }}>{soon} arrive in a later stage.</p>
           <section className="panel">
-            <h2 className="label">Custom instructions</h2>
+            <h2 className="eyebrow">Custom instructions</h2>
             <textarea className="field" rows={4} defaultValue={getInstructions()} onBlur={e => setInstructions(e.target.value)} placeholder="e.g. Explain simply. Transcribe word for word when I ask." aria-label="Custom instructions" />
             <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>Sent with every message. Saved when you leave the box.</p>
           </section>
           <section className="panel">
-            <h2 className="label">Usage this month</h2>
+            <h2 className="eyebrow">Usage this month</h2>
             <p style={{ marginTop: 8 }}><span className="d-observed">{fmtTok(u.inTok)} in, {fmtTok(u.outTok)} out</span> · <span className="d-estimate">{fmtCost(u.cost)}</span></p>
             <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>Token counts come from the provider. The cost is an estimate from published prices and assumes no cache savings.</p>
           </section>

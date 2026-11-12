@@ -15,11 +15,12 @@ export type StoredMsg = Msg & { chatId: string; seq: number };
 
 class WorkspaceDB extends Dexie {
   chats!: Table<Chat, string>; messages!: Table<StoredMsg, string>; folders!: Table<Folder, string>;
-  docs!: Table<Doc, string>; pages!: Table<Page, string>;
+  docs!: Table<Doc, string>; pages!: Table<Page, string>; artifacts!: Table<Artifact, string>;
   constructor() {
     super("workspace");
     this.version(1).stores({ chats: "id, folderId, updatedAt", messages: "id, chatId", folders: "id, createdAt" });
     this.version(2).stores({ docs: "id, updatedAt", pages: "id, docId, [docId+order]" });
+    this.version(3).stores({ artifacts: "id, kind, updatedAt" });
   }
 }
 export const db = new WorkspaceDB();
@@ -44,3 +45,7 @@ export async function deleteChat(id: string) {
 export async function deleteDoc(id: string) {
   await db.transaction("rw", db.docs, db.pages, async () => { await db.pages.where("docId").equals(id).delete(); await db.docs.delete(id); });
 }
+
+/* artifacts: AI-made documents, flashcards, quizzes, diagrams and apps, with full version history */
+export interface Version { id: string; ts: number; note: string; content: string }
+export interface Artifact { id: string; kind: import("../artifacts/types").Kind; title: string; versions: Version[]; partial?: boolean; chatId?: string; createdAt: number; updatedAt: number }

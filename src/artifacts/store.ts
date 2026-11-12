@@ -1,0 +1,31 @@
+import { db, uid, type Artifact } from "../data/db";
+import { isKind, splitArtifacts, validate } from "./types";
+
+/** Save every artifact in a finished reply. The id is derived from the message, so reopening a chat finds the same artifacts. */
+export async function saveArtifacts(msgId: string, text: string, chatId?: string) {
+  for (const s of splitArtifacts(text)) {
+    if (s.t !== "artifact" || !isKind(s.kind) || !s.content) continue;
+    const id = `${msgId}:${s.idx}`;
+    if (await db.artifacts.get(id)) continue;                 // never overwrite the person's edits
+    const now = Date.now();
+    await db.artifacts.add({ id, kind: s.kind, title: s.title || "Untitled", chatId, createdAt: now, updatedAt: now,
+      partial: !s.complete || validate(s.kind, s.content) !== null || undefined,
+      versions: [{ id: uid(), ts: now, note: "Created by AI", content: s.content }] });
+  }
+}
+export const latest = (a: Artifact) => a.versions[a.versions.length - 1];
+export async function addVersion(id: string, content: string, note: string) {
+  const a = await db.artifacts.get(id); if (!a) return;
+  await db.artifacts.update(id, { versions: [...a.versions, { id: uid(), ts: Date.now(), note, content }], updatedAt: Date.now(), partial: undefined });
+}
+/** A transcript straight from the OCR text: no AI, no cost. */
+export async function createTranscript(docId: string) {
+  const doc = await db.docs.get(docId); if (!doc) return null;
+  const pages = await db.pages.where("docId").equals(docId).sortBy("order");
+  const body = pages.flatMap((p, i) => (p.status === "done" && p.text ? [`## Page ${i + 1}\n\n${p.text.replace(/-\n(?=[a-z])/g, "").replace(/([^\n])\n(?!\n)/g, "$1 ")}`] : [])).join("\n\n");
+  if (!body) return null;
+  const id = uid(), now = Date.now();
+  await db.artifacts.add({ id, kind: "document", title: `${doc.title}: transcript`, createdAt: now, updatedAt: now,
+    versions: [{ id: uid(), ts: now, note: "Transcribed on this device", content: `# ${doc.title}\n\n${body}` }] });
+  return id;
+}

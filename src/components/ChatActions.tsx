@@ -12,9 +12,9 @@ export function ChatActions({ chat, folders, onClose, onDeleted }: { chat: Chat;
       <div className="scrim" style={{ zIndex: 22 }} onClick={done} />
       <section className="sheet" style={{ zIndex: 23 }} aria-label="Chat options">
         <div className="grab" />
-        <p className="label">Title</p>
+        <p className="eyebrow">Title</p>
         <div className="search" style={{ height: 44, margin: "8px 0 16px" }}><input value={title} onChange={e => setTitle(e.target.value)} aria-label="Chat title" /></div>
-        <p className="label">Folder</p>
+        <p className="eyebrow">Folder</p>
         <div className="chips" style={{ margin: "8px 0 20px" }}>
           <button className="chip" aria-pressed={!fid} onClick={() => move(undefined)}>None</button>
           {folders.map(f => <button key={f.id} className="chip" aria-pressed={fid === f.id} onClick={() => move(f.id)}>{f.name}</button>)}

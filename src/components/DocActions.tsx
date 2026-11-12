@@ -8,7 +8,7 @@ export function DocActions({ doc, onClose }: { doc: Doc; onClose: () => void }) 
     <>
       <div className="scrim" style={{ zIndex: 22 }} onClick={done} />
       <section className="sheet" style={{ zIndex: 23 }} aria-label="Document options">
-        <div className="grab" /><p className="label">Name</p>
+        <div className="grab" /><p className="eyebrow">Name</p>
         <div className="search" style={{ height: 44, margin: "8px 0 20px" }}><input value={title} onChange={e => setTitle(e.target.value)} aria-label="Document name" /></div>
         <div style={{ display: "flex", gap: 8 }}>
           <button className="btn primary" style={{ flex: 1 }} onClick={done}>Done</button>

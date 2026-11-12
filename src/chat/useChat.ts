@@ -1,9 +1,12 @@
 import { useRef, useState } from "react";
-import { streamReply, explain, generateTitle, type Msg } from "../providers/chat";
+import { streamReply, explain, generateTitle, type DocRef, type Msg } from "../providers/chat";
 import { estimateCost, providerName, type ModelDef, type Thinking } from "../providers/registry";
 import { getKey } from "../providers/keys";
 import { getInstructions } from "../providers/prefs";
 import { addUsage } from "../providers/usage";
+import { docContext } from "../docs/context";
+import { ARTIFACT_SYSTEM, DOC_RULES } from "../artifacts/prompt";
+import { saveArtifacts } from "../artifacts/store";
 import { db, uid, persistChat, loadChat } from "../data/db";
 
 export function useChat(model: ModelDef, thinking: Thinking, temporary: boolean, onUsage: () => void) {
@@ -34,7 +37,9 @@ export function useChat(model: ModelDef, thinking: Thinking, temporary: boolean,
     set(() => [...history, { id, role: "assistant", text: "", ts: Date.now(), model: model.name }]);
     const patch = (p: Partial<Msg>) => set(cur => cur.map(m => (m.id === id ? { ...m, ...p } : m)));
     try {
-      const r = await streamReply({ model, thinking, key: getKey(model.provider), history, system: getInstructions(), signal: ac.signal, onText: text => patch({ text }) });
+      const wire = await Promise.all(history.map(async m => (m.docs?.length ? { ...m, text: `${await docContext(m.docs.map(d => d.id))}\n\n${m.text}` } : m)));
+      const system = [temporary ? "" : ARTIFACT_SYSTEM, history.some(m => m.docs?.length) ? DOC_RULES : "", getInstructions()].filter(Boolean).join("\n\n");
+      const r = await streamReply({ model, thinking, key: getKey(model.provider), history: wire, system, signal: ac.signal, onText: text => patch({ text }) });
       const usage = { inTok: r.inTok, outTok: r.outTok, cost: estimateCost(model, r.inTok, r.outTok) };
       addUsage(usage); onUsage(); patch({ usage });
     } catch (e) {
@@ -44,6 +49,7 @@ export function useChat(model: ModelDef, thinking: Thinking, temporary: boolean,
       setBusy(false); abort.current = null;
       const first = history.length === 1;
       await save();
+      if (!temporary && idRef.current) await saveArtifacts(id, ref.current.find(m => m.id === id)?.text ?? "", idRef.current);
       if (first && !temporary && idRef.current) void autoTitle(idRef.current);
     }
   }
@@ -51,7 +57,7 @@ export function useChat(model: ModelDef, thinking: Thinking, temporary: boolean,
   const trimTail = () => { const h = [...ref.current]; while (h.length && h[h.length - 1].role === "assistant") h.pop(); return h; };
   return {
     msgs, busy, chatId,
-    send: (text: string) => { if (!busy) void run([...ref.current, { id: uid(), role: "user", text, ts: Date.now() }]); },
+    send: (text: string, docs?: DocRef[]) => { if (!busy) void run([...ref.current, { id: uid(), role: "user", text, ts: Date.now(), ...(docs?.length ? { docs } : {}) }]); },
     stop: () => abort.current?.abort(),
     regenerate: () => { if (!busy) { const h = trimTail(); if (h.length) void run(h); } },
     edit: (id: string, text: string) => {

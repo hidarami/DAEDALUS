@@ -62,7 +62,7 @@ export function BatchScreen({ docId, onBack, onRead }: { docId: string; onBack: 
         <span style={{ fontWeight: 500 }}>Add pages</span><span style={{ width: 44 }} />
       </header>
       <main className="scroll">
-        <label className="label" htmlFor="doc-title">Document name</label>
+        <label className="eyebrow" htmlFor="doc-title">Document name</label>
         <div className="search" style={{ height: 44, margin: "6px 0 16px" }}>
           <input id="doc-title" key={doc?.id} defaultValue={doc?.title} onBlur={e => e.target.value.trim() && db.docs.update(docId, { title: e.target.value.trim() })} placeholder="e.g. Biology, Chapter 4" />
         </div>
