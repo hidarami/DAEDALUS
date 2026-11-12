@@ -1,4 +1,4 @@
-# Workspace (stage 5: artifacts)
+# Workspace (stage 6: spreadsheets, presentations, charts)
 
 Model-independent AI workspace for study, research and productivity. Capacitor + React + TypeScript.
 
@@ -19,5 +19,5 @@ If the run fails, open the failed step and copy its log to Claude.
 
 ## Notes
 - OCR runs on the device (Tesseract.js, English). `npm run build` copies its engine and language data into `public/ocr` first; that folder is generated, not committed.
-- `scripts/provider-test.ts` and `scripts/xai-test.ts` check the provider adapters offline against mock servers (`npx tsx scripts/<file>`).
+- `scripts/*-test.ts` check the provider adapters, artifact parsing, formula engine, Excel and PowerPoint export offline (`npx tsx scripts/<file>`). The Excel and PowerPoint tests write files you can open to inspect.
 - The workflow file is the version that is known to build; keep it when updating.

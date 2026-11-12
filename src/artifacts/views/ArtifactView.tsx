@@ -3,6 +3,7 @@ import remarkGfm from "remark-gfm";
 import { validate, type Kind } from "../types";
 import { Diagram } from "./Diagram";
 import { Flashcards, Quiz } from "./Study";
+import { DashboardView, DeckView, SheetView } from "./Office";
 
 export function ArtifactView({ kind, content, onFix }: { kind: Kind; content: string; onFix: () => void }) {
   const bad = validate(kind, content);
@@ -12,6 +13,9 @@ export function ArtifactView({ kind, content, onFix }: { kind: Kind; content: st
     case "flashcards": return <Flashcards key={content} content={content} />;
     case "quiz": return <Quiz key={content} content={content} />;
     case "diagram": return <Diagram content={content} />;
+    case "spreadsheet": return <SheetView key={content} content={content} />;
+    case "presentation": return <DeckView content={content} />;
+    case "chart": return <DashboardView content={content} />;
     case "html": return <iframe className="frame" title="Interactive app" sandbox="allow-scripts" srcDoc={content} />;
   }
 }

@@ -2,13 +2,13 @@ import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronLeft, Download, ArrowUp, X } from "lucide-react";
 import { db } from "../data/db";
-import { KIND_LABEL, validate, parseCards, parseQuiz } from "../artifacts/types";
+import { KIND_LABEL, validate } from "../artifacts/types";
 import { addVersion, latest } from "../artifacts/store";
 import { ArtifactView } from "../artifacts/views/ArtifactView";
-import { mermaidSvg } from "../artifacts/views/Diagram";
 import { Editor } from "../artifacts/Editors";
 import { reviseArtifact } from "../artifacts/ai";
-import { cardsCsv, cardsMarkdown, markdownToDocx, quizMarkdown, safeName, saveFile } from "../artifacts/export";
+import { saveFile } from "../artifacts/export";
+import { formatsFor } from "../artifacts/exports";
 import { explain } from "../providers/chat";
 import { getKey } from "../providers/keys";
 import { providerName, type ModelDef, type Thinking } from "../providers/registry";
@@ -42,15 +42,7 @@ export function ArtifactScreen({ id, onBack, model, thinking, onUsage }: Props) 
     finally { setBusy(null); }
   };
 
-  const text = new Blob([content], { type: "text/plain" });
-  const base = safeName(a.title);
-  const formats: { label: string; make: () => Promise<[string, Blob]> }[] = {
-    document: [{ label: "Word document (.docx)", make: async () => [`${base}.docx`, await markdownToDocx(content)] as [string, Blob] }, { label: "Markdown (.md)", make: async () => [`${base}.md`, text] as [string, Blob] }],
-    flashcards: [{ label: "CSV for Anki or Quizlet (.csv)", make: async () => [`${base}.csv`, new Blob([cardsCsv(parseCards(content) ?? [])], { type: "text/csv" })] as [string, Blob] }, { label: "Markdown (.md)", make: async () => [`${base}.md`, new Blob([cardsMarkdown(a.title, parseCards(content) ?? [])])] as [string, Blob] }],
-    quiz: [{ label: "Printable with answer key (.md)", make: async () => [`${base}.md`, new Blob([quizMarkdown(a.title, parseQuiz(content) ?? [])])] as [string, Blob] }, { label: "JSON (.json)", make: async () => [`${base}.json`, new Blob([content], { type: "application/json" })] as [string, Blob] }],
-    diagram: [{ label: "SVG image (.svg)", make: async () => [`${base}.svg`, new Blob([await mermaidSvg(content)], { type: "image/svg+xml" })] as [string, Blob] }, { label: "Mermaid source (.mmd)", make: async () => [`${base}.mmd`, text] as [string, Blob] }],
-    html: [{ label: "Web page (.html)", make: async () => [`${base}.html`, new Blob([content], { type: "text/html" })] as [string, Blob] }],
-  }[a.kind];
+  const formats = formatsFor(a.kind, a.title, content);
   const doExport = async (f: (typeof formats)[number]) => { try { const [n, b] = await f.make(); await saveFile(n, b); setMsg({ bad: false, text: `Exported ${n}` }); } catch (e) { setMsg({ bad: true, text: `Export failed: ${(e as Error).message}` }); } setExporting(false); };
 
   return (
@@ -62,7 +54,7 @@ export function ArtifactScreen({ id, onBack, model, thinking, onUsage }: Props) 
             : <button className="ellip" style={{ fontWeight: 500, maxWidth: "100%" }} onClick={() => setRenaming(true)} aria-label="Rename">{a.title}</button>}
           <div className="muted" style={{ fontSize: 12 }}>{KIND_LABEL[a.kind]} · Version {a.versions.length}</div>
         </div>
-        <button className="ib" aria-label="Export" onClick={() => setExporting(true)}><Download size={20} strokeWidth={1.5} /></button>
+        <button className="ib" aria-label="Export" disabled={formats.length === 0} title={formats.length ? undefined : "Fix the content first"} onClick={() => setExporting(true)}><Download size={20} strokeWidth={1.5} /></button>
       </header>
       <div className="seg tabs" role="tablist">
         {(["preview", "edit", "versions"] as Tab[]).map(t => <button key={t} role="tab" aria-selected={tab === t} aria-checked={tab === t} onClick={() => { setTab(t); setMsg(null); }}>{t[0].toUpperCase() + t.slice(1)}{t === "edit" && draft !== null ? " •" : ""}</button>)}

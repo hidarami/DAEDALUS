@@ -30,7 +30,7 @@ ok(lastBody.model === "deepseek-flash", `model id sent: ${lastBody.model}`);
 await streamReply({ model: DEFAULT_MODEL, thinking: "max", key: "k", history: hist, signal: new AbortController().signal, onText: () => {} });
 ok(lastBody.thinking?.type === "enabled" && lastBody.reasoning_effort === "max", `thinking max -> ${lastBody.thinking?.type}/${lastBody.reasoning_effort}`);
 await streamReply({ model: DEFAULT_MODEL, thinking: "medium", key: "k", history: hist, signal: new AbortController().signal, onText: () => {} });
-ok(lastBody.reasoning_effort === "high", `medium maps to ${lastBody.reasoning_effort}`);
+ok(lastBody.thinking?.type === "disabled", `unsupported level (medium) falls back to the model default (off) -> ${lastBody.thinking?.type}`);
 
 mode = "401";
 try { await streamReply({ model: DEFAULT_MODEL, thinking: "off", key: "bad", history: hist, signal: new AbortController().signal, onText: () => {} }); ok(false, "401 should throw"); }

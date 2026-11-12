@@ -9,6 +9,7 @@ import { LibraryScreen } from "./screens/LibraryScreen";
 import { BatchScreen } from "./screens/BatchScreen";
 import { ReaderScreen } from "./screens/ReaderScreen";
 import { db, uid } from "./data/db";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ArtifactsScreen } from "./screens/ArtifactsScreen";
 import { ArtifactScreen } from "./screens/ArtifactScreen";
 import { createTranscript } from "./artifacts/store";
@@ -39,6 +40,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <ErrorBoundary key={`${view}-${route?.screen}-${art?.id}`}>
       {view === "chat"
         ? <ChatScreen seed={seed} onSeedUsed={() => setSeed(null)} onOpenArtifact={id => { setArt({ id, from: "chat" }); setView("artifacts"); }} model={model} thinking={thinking} temporary={temporary} hasKey={hasKey} {...chat} onMenu={openMenu} onModel={() => setSheet(true)} onKeys={toKeys} />
         : view === "settings"
@@ -59,6 +61,7 @@ export default function App() {
           ? art ? <ArtifactScreen id={art.id} model={model} thinking={thinking} onUsage={() => setUsageTick(t => t + 1)} onBack={() => { setView(art.from); setArt(null); }} />
             : <ArtifactsScreen onMenu={openMenu} onOpen={id => setArt({ id, from: "artifacts" })} />
           : <PlaceholderScreen title={COPY[view][0]} body={COPY[view][1]} onMenu={openMenu} />}
+      </ErrorBoundary>
       {drawer && <Drawer view={view} temporary={temporary} activeId={chat.chatId} onTemporary={v => { chat.reset(); setTemporary(v); }} onGo={v => { setRoute(null); setArt(null); setView(v); }}
         onNewChat={() => { chat.reset(); setView("chat"); }} onOpenChat={async id => { setTemporary(false); await chat.open(id); setView("chat"); }}
         onDeleted={id => { if (id === chat.chatId) chat.reset(); }} onClose={() => setDrawer(false)} />}
