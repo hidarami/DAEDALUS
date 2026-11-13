@@ -9,18 +9,20 @@ export type PageStatus = "waiting" | "processing" | "done" | "failed";
 export interface Page {
   id: string; docId: string; order: number; status: PageStatus; progress: number; error?: string;
   text?: string; conf?: number;       // OCR output and its average confidence (0-100)
+  via?: "pdf" | "ocr";                // where the text came from: a PDF's own text layer, or recognised from an image
   blob: Blob; w: number; h: number; bookmarked?: boolean;
 }
 export type StoredMsg = Msg & { chatId: string; seq: number };
 
 class WorkspaceDB extends Dexie {
   chats!: Table<Chat, string>; messages!: Table<StoredMsg, string>; folders!: Table<Folder, string>;
-  docs!: Table<Doc, string>; pages!: Table<Page, string>; artifacts!: Table<Artifact, string>;
+  docs!: Table<Doc, string>; pages!: Table<Page, string>; artifacts!: Table<Artifact, string>; memories!: Table<Memory, string>;
   constructor() {
     super("workspace");
     this.version(1).stores({ chats: "id, folderId, updatedAt", messages: "id, chatId", folders: "id, createdAt" });
     this.version(2).stores({ docs: "id, updatedAt", pages: "id, docId, [docId+order]" });
     this.version(3).stores({ artifacts: "id, kind, updatedAt" });
+    this.version(4).stores({ memories: "id, updatedAt" });
   }
 }
 export const db = new WorkspaceDB();
@@ -49,3 +51,6 @@ export async function deleteDoc(id: string) {
 /* artifacts: AI-made documents, flashcards, quizzes, diagrams and apps, with full version history */
 export interface Version { id: string; ts: number; note: string; content: string }
 export interface Artifact { id: string; kind: import("../artifacts/types").Kind; title: string; versions: Version[]; partial?: boolean; chatId?: string; createdAt: number; updatedAt: number }
+
+/* memory: short facts about the person, saved by them or at their request */
+export interface Memory { id: string; text: string; source: "you" | "ai"; createdAt: number; updatedAt: number }

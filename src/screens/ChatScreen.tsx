@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Menu, ChevronDown, Bookmark, Plus, Mic, ArrowUp, Square, KeyRound, X, FileText } from "lucide-react";
+import { Menu, ChevronDown, Bookmark, Plus, Mic, ArrowUp, Square, KeyRound, X, FileText, Globe } from "lucide-react";
 import { providerName } from "../providers/registry";
 import type { ModelDef, Thinking } from "../providers/registry";
 import type { DocRef, Msg } from "../providers/chat";
@@ -10,6 +10,7 @@ interface Props {
   model: ModelDef; thinking: Thinking; temporary: boolean; hasKey: boolean;
   msgs: Msg[]; busy: boolean; send: (t: string, docs?: DocRef[]) => void; stop: () => void; regenerate: () => void; edit: (id: string, t: string) => void; togglePin: (id: string) => void;
   onMenu: () => void; onModel: () => void; onKeys: () => void;
+  search: boolean; onSearch: (v: boolean) => void; searchReady: boolean; undoMemory: (msgId: string, actId: string) => void;
   onOpenArtifact: (id: string) => void; seed: { docs: DocRef[]; text: string } | null; onSeedUsed: () => void;
 }
 const STARTERS = ["Explain photosynthesis simply", "Make a study plan for a week", "Quiz me on the Cold War"];
@@ -50,11 +51,12 @@ export function ChatScreen(p: Props) {
           <div className="msgs">
             {onlyPinned && shown.length === 0 && <p className="faint">No pinned messages in this chat.</p>}
             {shown.map(m => <Message key={m.id} m={m} last={m === p.msgs[p.msgs.length - 1]} busy={p.busy}
-              onRegenerate={p.regenerate} onPin={() => p.togglePin(m.id)} onEdit={t => p.edit(m.id, t)} onOpenArtifact={p.onOpenArtifact} temporary={p.temporary} onKeys={p.onKeys} />)}
+              onRegenerate={p.regenerate} onPin={() => p.togglePin(m.id)} onEdit={t => p.edit(m.id, t)} onOpenArtifact={p.onOpenArtifact} temporary={p.temporary} onUndoMemory={a => p.undoMemory(m.id, a)} onKeys={p.onKeys} />)}
             <div ref={end} />
           </div>
         )}
       </main>
+      {p.search && !p.searchReady && <p className="muted" role="status" style={{ fontSize: 13, margin: "0 16px 8px" }}>Web search needs a Tavily key. <button style={{ color: "var(--accent)", textDecoration: "underline" }} onClick={p.onKeys}>Add it in Settings</button></p>}
       <form className="composer" onSubmit={e => { e.preventDefault(); submit(); }}>
         {att.length > 0 && <div className="att-chips">{att.map(d => <span key={d.id} className="doc-chip"><FileText size={13} strokeWidth={1.5} aria-hidden />{d.title} · {d.pages}p<button aria-label={`Remove ${d.title}`} onClick={() => setAtt(a => a.filter(x => x.id !== d.id))}><X size={13} /></button></span>)}</div>}
         <textarea rows={1} value={text} onChange={e => setText(e.target.value)} placeholder="Message" aria-label="Message" />
@@ -62,6 +64,7 @@ export function ChatScreen(p: Props) {
           <button type="button" className="ib" aria-label="Attach documents" onClick={() => setPicker(true)}><Plus size={20} strokeWidth={1.5} /></button>
           <button type="button" className="pill" onClick={p.onModel}>Thinking · {cap(p.thinking)}</button>
           <span className="grow" />
+          <button type="button" className="ib" aria-label="Web search" aria-pressed={p.search} onClick={() => p.onSearch(!p.search)} style={p.search ? { color: "var(--accent)", background: "var(--accent-soft)" } : undefined}><Globe size={20} strokeWidth={1.5} /></button>
           <button type="button" className="ib" aria-label="Voice input (not built yet)" disabled><Mic size={20} strokeWidth={1.5} /></button>
           {p.busy
             ? <button type="button" className="send" aria-label="Stop generating" onClick={p.stop}><Square size={16} fill="currentColor" /></button>

@@ -3,7 +3,7 @@ import { chartFromRanges, computeWorkbook, sheetCsv, workbookToXlsx } from "./sh
 import { deckToPptx } from "./deck";
 import { chartPng } from "./charts";
 import { mermaidSvg } from "./views/Diagram";
-import { parseCards, parseDashboard, parseDeck, parseQuiz, parseWorkbook, validate, type Kind } from "./types";
+import { parseCards, parseDashboard, parseDeck, parseQuiz, parseSteps, parseWorkbook, validate, type Kind } from "./types";
 
 export interface Format { label: string; make: () => Promise<[string, Blob]> }
 const b = (data: BlobPart, type = "text/plain") => new Blob([data], { type });
@@ -29,6 +29,9 @@ export function formatsFor(kind: Kind, title: string, content: string): Format[]
       const outline = deck.slides.map((s, i) => `## ${i + 1}. ${s.title}\n\n${[s.subtitle, ...(s.bullets ?? []).map(x => `- ${x}`), ...(s.right ?? []).map(x => `- ${x}`), ...(s.stats ?? []).map(x => `- **${x.value}** ${x.label}`)].filter(Boolean).join("\n")}${s.notes ? `\n\n*Notes: ${s.notes}*` : ""}`).join("\n\n");
       return [f("PowerPoint (.pptx)", `${base}.pptx`, () => deckToPptx(deck, title)), f("Outline with notes (.md)", `${base}.md`, () => b(`# ${title}\n\n${outline}`))];
     }
+    case "steps": return [f("Markdown outline (.md)", `${base}.md`, () => b(`# ${title}\n\n${(parseSteps(content)?.steps ?? []).map((x, i) => `## ${i + 1}. ${x.title}\n\n${x.text}`).join("\n\n")}`)), f("JSON (.json)", `${base}.json`, () => b(content, "application/json"))];
+    case "calculator": return [f("JSON (.json)", `${base}.json`, () => b(content, "application/json"))];
+    case "code": return [f(`File (${/\.\w+$/.test(title) ? title : `${base}.txt`})`, /\.\w+$/.test(title) ? safeName(title).replace(/-(\w+)$/, ".$1") : `${base}.txt`, () => b(content))];
     case "chart": {
       const d = parseDashboard(content)!;
       const csv = d.charts.map(c => [`"${c.title}"`, ["", ...c.series.map(s => s.name)].join(","), ...c.labels.map((l, i) => [`"${l}"`, ...c.series.map(s => s.values[i] ?? "")].join(","))].join("\n")).join("\n\n");

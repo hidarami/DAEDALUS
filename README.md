@@ -1,4 +1,4 @@
-# Workspace (stage 6: spreadsheets, presentations, charts)
+# Workspace (stage 7: inline visuals, search, memory, PDF)
 
 Model-independent AI workspace for study, research and productivity. Capacitor + React + TypeScript.
 
@@ -18,6 +18,8 @@ If the run fails, open the failed step and copy its log to Claude.
 - `src/components`, `src/screens`: UI
 
 ## Notes
+- Visuals (charts, diagrams, step-by-steps, flashcards, quizzes, calculators) render inside replies. Only files (documents, spreadsheets, presentations, web apps, code) become artifacts, or a visual you choose to open as one.
+- Web search uses Tavily with your own key (Settings). Memory and chat history stay on the device.
 - OCR runs on the device (Tesseract.js, English). `npm run build` copies its engine and language data into `public/ocr` first; that folder is generated, not committed.
 - `scripts/*-test.ts` check the provider adapters, artifact parsing, formula engine, Excel and PowerPoint export offline (`npx tsx scripts/<file>`). The Excel and PowerPoint tests write files you can open to inspect.
 - The workflow file is the version that is known to build; keep it when updating.

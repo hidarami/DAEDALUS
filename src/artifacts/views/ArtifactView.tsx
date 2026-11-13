@@ -4,6 +4,7 @@ import { validate, type Kind } from "../types";
 import { Diagram } from "./Diagram";
 import { Flashcards, Quiz } from "./Study";
 import { DashboardView, DeckView, SheetView } from "./Office";
+import { CalcView, StepsView } from "./Inline";
 
 export function ArtifactView({ kind, content, onFix }: { kind: Kind; content: string; onFix: () => void }) {
   const bad = validate(kind, content);
@@ -16,6 +17,9 @@ export function ArtifactView({ kind, content, onFix }: { kind: Kind; content: st
     case "spreadsheet": return <SheetView key={content} content={content} />;
     case "presentation": return <DeckView content={content} />;
     case "chart": return <DashboardView content={content} />;
+    case "steps": return <StepsView content={content} />;
+    case "calculator": return <CalcView content={content} />;
+    case "code": return <pre className="code"><code>{content}</code></pre>;
     case "html": return <iframe className="frame" title="Interactive app" sandbox="allow-scripts" srcDoc={content} />;
   }
 }

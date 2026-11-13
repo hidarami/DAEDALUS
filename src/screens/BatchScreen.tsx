@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronLeft, Plus, ArrowLeft, ArrowRight, Trash2, RotateCcw } from "lucide-react";
 import { db, uid, type Page } from "../data/db";
 import { prepareImage } from "../docs/images";
+import { isPdf, readPdf } from "../docs/pdf";
 import { runDoc, stopDoc, useRunning } from "../docs/ocr";
 import { useObjectUrl } from "../docs/useObjectUrl";
 
@@ -25,7 +26,7 @@ export function BatchScreen({ docId, onBack, onRead }: { docId: string; onBack: 
   const pages = useLiveQuery(() => db.pages.where("docId").equals(docId).sortBy("order"), [docId]) ?? [];
   const running = useRunning(docId);
   const [sel, setSel] = useState<string | null>(null);
-  const [prep, setPrep] = useState<{ n: number; total: number } | null>(null);
+  const [prep, setPrep] = useState<{ n: number; total: number; pdf?: boolean } | null>(null), [pdfNote, setPdfNote] = useState("");
   const [skipped, setSkipped] = useState(0);
   const [shrink, setShrink] = useState(shrinkPref);
   const input = useRef<HTMLInputElement>(null);
@@ -35,13 +36,22 @@ export function BatchScreen({ docId, onBack, onRead }: { docId: string; onBack: 
 
   async function add(files: FileList | null) {
     if (!files?.length) return;
-    let order = pages.reduce((m, p) => Math.max(m, p.order), 0), bad = 0; setSkipped(0);
+    let order = pages.reduce((m, p) => Math.max(m, p.order), 0), bad = 0; setSkipped(0); setPdfNote("");
     for (let i = 0; i < files.length; i++) {
       setPrep({ n: i + 1, total: files.length });
       try {
-        const img = await prepareImage(files[i], shrink);
-        await db.pages.add({ id: uid(), docId, order: ++order, status: "waiting", progress: 0, ...img });
-      } catch { bad++; }
+        if (isPdf(files[i])) {
+          // A PDF with its own text needs no OCR: that text is exact. Scanned pages go to the OCR queue like photos.
+          for await (const pg of readPdf(files[i], shrink ? 2000 : 3000)) {
+            setPrep({ n: pg.n, total: pg.total, pdf: true });
+            const digital = pg.text.replace(/\s/g, "").length >= 40;
+            await db.pages.add({ id: uid(), docId, order: ++order, blob: pg.blob, w: pg.w, h: pg.h, ...(digital ? { status: "done", progress: 1, text: pg.text, conf: 100, via: "pdf" } : { status: "waiting", progress: 0 }) });
+          }
+        } else {
+          const img = await prepareImage(files[i], shrink);
+          await db.pages.add({ id: uid(), docId, order: ++order, status: "waiting", progress: 0, ...img });
+        }
+      } catch (e) { bad++; if (/password/i.test(String((e as Error)?.name) + (e as Error)?.message)) setPdfNote("A PDF is password-protected. Remove the password and add it again."); }
     }
     setPrep(null); setSkipped(bad); await db.docs.update(docId, { updatedAt: Date.now() });
     if (input.current) input.current.value = "";
@@ -66,14 +76,14 @@ export function BatchScreen({ docId, onBack, onRead }: { docId: string; onBack: 
         <div className="search" style={{ height: 44, margin: "6px 0 16px" }}>
           <input id="doc-title" key={doc?.id} defaultValue={doc?.title} onBlur={e => e.target.value.trim() && db.docs.update(docId, { title: e.target.value.trim() })} placeholder="e.g. Biology, Chapter 4" />
         </div>
-        <p style={{ fontWeight: 500 }}>{done} of {pages.length} transcribed{prep ? ` · preparing ${prep.n} of ${prep.total}` : ""}</p>
+        <p style={{ fontWeight: 500 }}>{done} of {pages.length} transcribed{prep ? ` · preparing ${prep.pdf ? "PDF page " : ""}${prep.n} of ${prep.total}` : ""}</p>
         <div className="meter" style={{ marginBottom: 12 }}><i style={{ width: pages.length ? `${(done / pages.length) * 100}%` : 0 }} /></div>
-        {skipped > 0 && <div className="notice" role="alert" style={{ marginBottom: 12 }}><strong>{skipped} {skipped === 1 ? "file" : "files"} couldn't be read and {skipped === 1 ? "was" : "were"} skipped.</strong></div>}
+        {skipped > 0 && <div className="notice" role="alert" style={{ marginBottom: 12 }}><div><strong>{skipped} {skipped === 1 ? "file" : "files"} couldn't be read and {skipped === 1 ? "was" : "were"} skipped.</strong>{pdfNote && <span className="muted">{pdfNote}</span>}</div></div>}
         <div className="grid">
           {pages.map((p, i) => <Tile key={p.id} p={p} n={i + 1} selected={p.id === sel} onSelect={() => setSel(p.id === sel ? null : p.id)} onRetry={() => retry(p.id)} />)}
-          <button className="tile add" onClick={() => input.current?.click()} aria-label="Add photos"><span><Plus size={20} aria-hidden /><br />Add</span></button>
+          <button className="tile add" onClick={() => input.current?.click()} aria-label="Add photos or PDFs"><span><Plus size={20} aria-hidden /><br />Add</span></button>
         </div>
-        <input ref={input} type="file" accept="image/*" multiple hidden onChange={e => add(e.target.files)} data-testid="file-input" />
+        <input ref={input} type="file" accept="image/*,application/pdf" multiple hidden onChange={e => add(e.target.files)} data-testid="file-input" />
         {sel && idx >= 0 && (
           <div className="selbar" role="toolbar" aria-label={`Page ${idx + 1} actions`}>
             <span>Page {idx + 1}</span>

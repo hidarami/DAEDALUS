@@ -1,5 +1,5 @@
 import { db, uid, type Artifact } from "../data/db";
-import { isKind, splitArtifacts, validate } from "./types";
+import { isKind, splitArtifacts, validate, type Kind } from "./types";
 
 /** Save every artifact in a finished reply. The id is derived from the message, so reopening a chat finds the same artifacts. */
 export async function saveArtifacts(msgId: string, text: string, chatId?: string) {
@@ -12,6 +12,12 @@ export async function saveArtifacts(msgId: string, text: string, chatId?: string
       partial: !s.complete || validate(s.kind, s.content) !== null || undefined,
       versions: [{ id: uid(), ts: now, note: "Created by AI", content: s.content }] });
   }
+}
+/** "Open as artifact": turns an inline visual into a saved, editable, exportable artifact. Safe to call twice. */
+export async function promoteVisual(id: string, kind: Kind, title: string, content: string) {
+  if (await db.artifacts.get(id)) return;
+  const now = Date.now();
+  await db.artifacts.add({ id, kind, title: title || "Untitled", createdAt: now, updatedAt: now, versions: [{ id: uid(), ts: now, note: "Opened from a reply", content }] });
 }
 export const latest = (a: Artifact) => a.versions[a.versions.length - 1];
 export async function addVersion(id: string, content: string, note: string) {

@@ -33,7 +33,9 @@ export default function App() {
   const [keyTick, setKeyTick] = useState(0);
   const [, setUsageTick] = useState(0);
   const hasKey = !!getKey(model.provider) && keyTick >= 0;
-  const chat = useChat(model, thinking, temporary, () => setUsageTick(t => t + 1));
+  const [search, setSearchState] = useState(() => { try { return localStorage.getItem("ws.search") === "1"; } catch { return false; } });
+  const setSearch = (v: boolean) => { setSearchState(v); try { localStorage.setItem("ws.search", v ? "1" : "0"); } catch { /* ignore */ } };
+  const chat = useChat(model, thinking, temporary, search, () => setUsageTick(t => t + 1));
   const pickModel = (m: ModelDef) => { setModel(m); setThinking(m.default); };
   const openMenu = () => setDrawer(true);
   const toKeys = () => { setSheet(false); setView("settings"); };
@@ -42,7 +44,7 @@ export default function App() {
     <div className="app">
       <ErrorBoundary key={`${view}-${route?.screen}-${art?.id}`}>
       {view === "chat"
-        ? <ChatScreen seed={seed} onSeedUsed={() => setSeed(null)} onOpenArtifact={id => { setArt({ id, from: "chat" }); setView("artifacts"); }} model={model} thinking={thinking} temporary={temporary} hasKey={hasKey} {...chat} onMenu={openMenu} onModel={() => setSheet(true)} onKeys={toKeys} />
+        ? <ChatScreen search={search} onSearch={setSearch} searchReady={!!getKey("tavily") && keyTick >= 0} seed={seed} onSeedUsed={() => setSeed(null)} onOpenArtifact={id => { setArt({ id, from: "chat" }); setView("artifacts"); }} model={model} thinking={thinking} temporary={temporary} hasKey={hasKey} {...chat} onMenu={openMenu} onModel={() => setSheet(true)} onKeys={toKeys} />
         : view === "settings"
           ? <SettingsScreen onMenu={openMenu} onKeyChange={(pid: string) => { setKeyTick(t => t + 1); if (!getKey(model.provider) && getKey(pid)) { const m = PROVIDERS.find(x => x.id === pid)?.models[0]; if (m) pickModel(m); } }} />
           : view === "library"

@@ -61,7 +61,7 @@ export function ReaderScreen({ docId, start, onBack, onBatch, onTransform }: { d
         {!p ? <div className="empty"><p className="serif muted">This document has no pages yet.</p><button className="btn" onClick={onBatch}>Add pages</button></div> : (
           <article className="reader">
             <p className="eyebrow">Page {i + 1}</p>
-            {p.status === "done" && <p style={{ margin: "6px 0 12px" }}><span className="d-estimate chip-s" title="OCR confidence is an estimate">OCR {p.conf}%</span>{p.bookmarked && <span className="chip-s">Bookmarked</span>}</p>}
+            {p.status === "done" && <p style={{ margin: "6px 0 12px" }}>{p.via === "pdf" ? <span className="d-source chip-s" title="Text taken directly from the PDF, not recognised from an image">PDF text</span> : <span className="d-estimate chip-s" title="OCR confidence is an estimate">OCR {p.conf}%</span>}{p.bookmarked && <span className="chip-s">Bookmarked</span>}</p>}
             {(photo || (low && url)) && url && <button className="photo" onClick={() => setFull(true)} aria-label="Open original photo"><img src={url} alt={`Original photo of page ${i + 1}`} /></button>}
             {low && <div className="notice" style={{ marginBottom: 12 }}><div><strong>Low confidence</strong><span className="muted">Some words may be wrong. Compare with the photo.</span></div></div>}
             {p.status === "done" ? (

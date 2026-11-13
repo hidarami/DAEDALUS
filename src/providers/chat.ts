@@ -1,4 +1,6 @@
-import { generateText, streamText } from "ai";
+import { generateText, streamText, stepCountIs, type ToolSet } from "ai";
+import type { Activity } from "../chat/tools";
+import type { Source } from "../search/tavily";
 import { createDeepSeek } from "@ai-sdk/deepseek";
 import { createXai } from "@ai-sdk/xai";
 import { providerFetch } from "./http";
@@ -8,7 +10,7 @@ export interface DocRef { id: string; title: string; pages: number }
 export interface Msg {
   id: string; role: "user" | "assistant"; text: string; ts: number;
   pinned?: boolean; error?: { text: string; needsKey?: boolean };
-  model?: string; docs?: DocRef[]; usage?: { inTok: number; outTok: number; cost: number };
+  model?: string; docs?: DocRef[]; activity?: Activity[]; sources?: Source[]; usage?: { inTok: number; outTok: number; cost: number };
 }
 
 /** The one place that turns (provider, model, thinking) into an AI SDK model. Add providers here. */
@@ -29,21 +31,21 @@ function build(model: ModelDef, key: string, wanted: Thinking) {
 }
 
 export async function streamReply(o: {
-  model: ModelDef; thinking: Thinking; key: string; history: Msg[]; system?: string; signal: AbortSignal; onText: (t: string) => void;
+  model: ModelDef; thinking: Thinking; key: string; history: Msg[]; system?: string; tools?: ToolSet; signal: AbortSignal; onText: (t: string) => void;
 }) {
   let failure: unknown;
   const b = build(o.model, o.key, o.thinking);
   const result = streamText({
     model: b.lm, providerOptions: b.options,
     messages: o.history.map(m => ({ role: m.role, content: m.text })),
-    system: o.system || undefined,
+    system: o.system || undefined, tools: o.tools, stopWhen: o.tools ? stepCountIs(5) : undefined,
     abortSignal: o.signal,
     onError: ({ error }) => { failure = error; },
   });
   let text = "";
   for await (const chunk of result.textStream) { text += chunk; o.onText(text); }
   if (failure) throw failure;
-  const u = await result.usage;
+  const u = await result.totalUsage;
   return { text, inTok: u.inputTokens ?? 0, outTok: u.outputTokens ?? 0 };
 }
 
