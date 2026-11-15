@@ -6,7 +6,11 @@ export async function saveArtifacts(msgId: string, text: string, chatId?: string
   for (const s of splitArtifacts(text)) {
     if (s.t !== "artifact" || !isKind(s.kind) || !s.content) continue;
     const id = `${msgId}:${s.idx}`;
-    if (await db.artifacts.get(id)) continue;                 // never overwrite the person's edits
+    const old = await db.artifacts.get(id);
+    if (old) { // a reply that was cut off and then continued may now be complete, as long as nobody has edited it
+      if (old.partial && old.versions.length === 1 && s.complete && !validate(s.kind as Kind, s.content)) await db.artifacts.update(id, { partial: undefined, versions: [{ ...old.versions[0], content: s.content }], updatedAt: Date.now() });
+      continue;
+    }
     const now = Date.now();
     await db.artifacts.add({ id, kind: s.kind, title: s.title || "Untitled", chatId, createdAt: now, updatedAt: now,
       partial: !s.complete || validate(s.kind, s.content) !== null || undefined,
@@ -16,8 +20,8 @@ export async function saveArtifacts(msgId: string, text: string, chatId?: string
 /** "Open as artifact": turns an inline visual into a saved, editable, exportable artifact. Safe to call twice. */
 export async function promoteVisual(id: string, kind: Kind, title: string, content: string) {
   if (await db.artifacts.get(id)) return;
-  const now = Date.now();
-  await db.artifacts.add({ id, kind, title: title || "Untitled", createdAt: now, updatedAt: now, versions: [{ id: uid(), ts: now, note: "Opened from a reply", content }] });
+  const now = Date.now(), chatId = (await db.messages.get(id.split(":")[0]))?.chatId;
+  await db.artifacts.add({ id, kind, title: title || "Untitled", chatId, createdAt: now, updatedAt: now, versions: [{ id: uid(), ts: now, note: "Opened from a reply", content }] });
 }
 export const latest = (a: Artifact) => a.versions[a.versions.length - 1];
 export async function addVersion(id: string, content: string, note: string) {

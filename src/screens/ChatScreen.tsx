@@ -4,11 +4,17 @@ import { providerName } from "../providers/registry";
 import type { ModelDef, Thinking } from "../providers/registry";
 import type { DocRef, Msg } from "../providers/chat";
 import { DocPicker } from "../components/DocPicker";
+import { AttachSheet } from "../components/AttachSheet";
+import { db, uid } from "../data/db";
+import { prepareImage } from "../docs/images";
+import { blobHash } from "../cache/hash";
+import { useObjectUrl } from "../docs/useObjectUrl";
+import { useLiveQuery } from "dexie-react-hooks";
 import { Message } from "../components/Message";
 
 interface Props {
   model: ModelDef; thinking: Thinking; temporary: boolean; hasKey: boolean;
-  msgs: Msg[]; busy: boolean; send: (t: string, docs?: DocRef[]) => void; stop: () => void; regenerate: () => void; edit: (id: string, t: string) => void; togglePin: (id: string) => void;
+  msgs: Msg[]; busy: boolean; focusMsg?: string | null; onFocused?: () => void; send: (t: string, docs?: DocRef[], imgs?: string[]) => void; continueGen: () => void; projectName?: string; stop: () => void; regenerate: () => void; edit: (id: string, t: string) => void; togglePin: (id: string) => void;
   onMenu: () => void; onModel: () => void; onKeys: () => void;
   search: boolean; onSearch: (v: boolean) => void; searchReady: boolean; undoMemory: (msgId: string, actId: string) => void;
   onOpenArtifact: (id: string) => void; seed: { docs: DocRef[]; text: string } | null; onSeedUsed: () => void;
@@ -16,15 +22,37 @@ interface Props {
 const STARTERS = ["Explain photosynthesis simply", "Make a study plan for a week", "Quiz me on the Cold War"];
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
+function PhotoChip({ id, onRemove }: { id: string; onRemove: () => void }) {
+  const row = useLiveQuery(() => db.images.get(id), [id]), url = useObjectUrl(row?.blob);
+  return <span className="photo-chip">{url && <img src={url} alt="Attached photo" />}<button aria-label="Remove photo" onClick={onRemove}><X size={13} /></button></span>;
+}
 export function ChatScreen(p: Props) {
   const [text, setText] = useState("");
   const [onlyPinned, setOnlyPinned] = useState(false);
-  const [att, setAtt] = useState<DocRef[]>([]); const [picker, setPicker] = useState(false);
+  const [att, setAtt] = useState<DocRef[]>([]); const [picker, setPicker] = useState(false), [sheet, setSheet] = useState(false);
+  const [photos, setPhotos] = useState<string[]>([]), unsent = useRef<string[]>([]), [photoErr, setPhotoErr] = useState("");
+  const lib = useRef<HTMLInputElement>(null), cam = useRef<HTMLInputElement>(null);
+  unsent.current = photos;
+  useEffect(() => () => { void db.images.bulkDelete(unsent.current); }, []);  // photos picked but never sent don't pile up
+  const addPhotos = async (files: FileList | null) => {
+    if (!files?.length) return; setPhotoErr("");
+    for (const f of Array.from(files).slice(0, 6 - photos.length)) {
+      try { const img = await prepareImage(f, true), hash = await blobHash(img.blob), id = uid(); await db.images.add({ id, hash, ...img }); setPhotos(x => [...x, id]); }
+      catch { setPhotoErr("One photo couldn't be read."); }
+    }
+    if (lib.current) lib.current.value = ""; if (cam.current) cam.current.value = "";
+  };
+  const noVision = photos.length > 0 && !p.model.vision;
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { if (p.seed) { setAtt(p.seed.docs); setText(p.seed.text); p.onSeedUsed(); } }, [p.seed]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [p.msgs]);
+  useEffect(() => { // jump to a pinned message opened from the Library
+    if (!p.focusMsg) return;
+    const el = document.querySelector<HTMLElement>(`[data-mid="${p.focusMsg}"]`);
+    if (el) { el.scrollIntoView({ block: "center" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1800); p.onFocused?.(); }
+  }, [p.focusMsg, p.msgs.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = onlyPinned ? p.msgs.filter(m => m.pinned) : p.msgs;
-  const submit = () => { const t = text.trim(); if (!t || !p.hasKey || p.busy) return; p.send(t, att); setText(""); setAtt([]); };
+  const submit = () => { const t = text.trim(); if (!t || !p.hasKey || p.busy || noVision) return; p.send(t, att, photos); unsent.current = []; setText(""); setAtt([]); setPhotos([]); };
 
   return (
     <>
@@ -33,6 +61,7 @@ export function ChatScreen(p: Props) {
         <button className="pill" onClick={p.onModel} aria-label="Choose model and thinking">{p.model.name}<ChevronDown size={14} aria-hidden /></button>
         <button className="ib" aria-label="Show pinned messages only" aria-pressed={onlyPinned} onClick={() => setOnlyPinned(v => !v)}><Bookmark size={20} strokeWidth={1.5} fill={onlyPinned ? "currentColor" : "none"} /></button>
       </header>
+      {p.projectName && <p className="proj-line">Project: {p.projectName}</p>}
       <main className="scroll">
         {p.msgs.length === 0 ? (
           <div className="empty">
@@ -51,26 +80,31 @@ export function ChatScreen(p: Props) {
           <div className="msgs">
             {onlyPinned && shown.length === 0 && <p className="faint">No pinned messages in this chat.</p>}
             {shown.map(m => <Message key={m.id} m={m} last={m === p.msgs[p.msgs.length - 1]} busy={p.busy}
-              onRegenerate={p.regenerate} onPin={() => p.togglePin(m.id)} onEdit={t => p.edit(m.id, t)} onOpenArtifact={p.onOpenArtifact} temporary={p.temporary} onUndoMemory={a => p.undoMemory(m.id, a)} onKeys={p.onKeys} />)}
+              onRegenerate={p.regenerate} onPin={() => p.togglePin(m.id)} onEdit={t => p.edit(m.id, t)} onOpenArtifact={p.onOpenArtifact} temporary={p.temporary} onUndoMemory={a => p.undoMemory(m.id, a)} onContinue={p.continueGen} onKeys={p.onKeys} />)}
             <div ref={end} />
           </div>
         )}
       </main>
       {p.search && !p.searchReady && <p className="muted" role="status" style={{ fontSize: 13, margin: "0 16px 8px" }}>Web search needs a Tavily key. <button style={{ color: "var(--accent)", textDecoration: "underline" }} onClick={p.onKeys}>Add it in Settings</button></p>}
       <form className="composer" onSubmit={e => { e.preventDefault(); submit(); }}>
+        {photos.length > 0 && <div className="att-chips">{photos.map(id => <PhotoChip key={id} id={id} onRemove={() => { setPhotos(x => x.filter(y => y !== id)); void db.images.delete(id); }} />)}</div>}
+        {(noVision || photoErr) && <p role="alert" style={{ color: "var(--danger)", fontSize: 12, padding: "0 4px 6px" }}>{noVision ? `${p.model.name} can't see photos. Switch to a model that can, or remove them.` : photoErr}</p>}
         {att.length > 0 && <div className="att-chips">{att.map(d => <span key={d.id} className="doc-chip"><FileText size={13} strokeWidth={1.5} aria-hidden />{d.title} · {d.pages}p<button aria-label={`Remove ${d.title}`} onClick={() => setAtt(a => a.filter(x => x.id !== d.id))}><X size={13} /></button></span>)}</div>}
         <textarea rows={1} value={text} onChange={e => setText(e.target.value)} placeholder="Message" aria-label="Message" />
         <div className="composer-row">
-          <button type="button" className="ib" aria-label="Attach documents" onClick={() => setPicker(true)}><Plus size={20} strokeWidth={1.5} /></button>
+          <button type="button" className="ib" aria-label="Attach" onClick={() => setSheet(true)}><Plus size={20} strokeWidth={1.5} /></button>
           <button type="button" className="pill" onClick={p.onModel}>Thinking · {cap(p.thinking)}</button>
           <span className="grow" />
           <button type="button" className="ib" aria-label="Web search" aria-pressed={p.search} onClick={() => p.onSearch(!p.search)} style={p.search ? { color: "var(--accent)", background: "var(--accent-soft)" } : undefined}><Globe size={20} strokeWidth={1.5} /></button>
           <button type="button" className="ib" aria-label="Voice input (not built yet)" disabled><Mic size={20} strokeWidth={1.5} /></button>
           {p.busy
             ? <button type="button" className="send" aria-label="Stop generating" onClick={p.stop}><Square size={16} fill="currentColor" /></button>
-            : <button type="submit" className="send" aria-label="Send" disabled={!text.trim() || !p.hasKey}><ArrowUp size={20} /></button>}
+            : <button type="submit" className="send" aria-label="Send" disabled={!text.trim() || !p.hasKey || noVision}><ArrowUp size={20} /></button>}
         </div>
       </form>
+      <input ref={lib} type="file" accept="image/*" multiple hidden data-testid="photo-input" onChange={e => addPhotos(e.target.files)} />
+      <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={e => addPhotos(e.target.files)} />
+      {sheet && <AttachSheet vision={p.model.vision} model={p.model.name} onClose={() => setSheet(false)} onDocs={() => { setSheet(false); setPicker(true); }} onPhotos={() => { setSheet(false); lib.current?.click(); }} onCamera={() => { setSheet(false); cam.current?.click(); }} />}
       {picker && <DocPicker chosen={att} onDone={d => { setAtt(d); setPicker(false); }} onClose={() => setPicker(false)} />}
     </>
   );

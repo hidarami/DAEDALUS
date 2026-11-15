@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronLeft, Plus, ArrowLeft, ArrowRight, Trash2, RotateCcw } from "lucide-react";
 import { db, uid, type Page } from "../data/db";
 import { prepareImage } from "../docs/images";
+import { blobHash } from "../cache/hash";
 import { isPdf, readPdf } from "../docs/pdf";
 import { runDoc, stopDoc, useRunning } from "../docs/ocr";
 import { useObjectUrl } from "../docs/useObjectUrl";
@@ -45,18 +46,18 @@ export function BatchScreen({ docId, onBack, onRead }: { docId: string; onBack: 
           for await (const pg of readPdf(files[i], shrink ? 2000 : 3000)) {
             setPrep({ n: pg.n, total: pg.total, pdf: true });
             const digital = pg.text.replace(/\s/g, "").length >= 40;
-            await db.pages.add({ id: uid(), docId, order: ++order, blob: pg.blob, w: pg.w, h: pg.h, ...(digital ? { status: "done", progress: 1, text: pg.text, conf: 100, via: "pdf" } : { status: "waiting", progress: 0 }) });
+            await db.pages.add({ id: uid(), docId, order: ++order, blob: pg.blob, w: pg.w, h: pg.h, hash: digital ? undefined : await blobHash(pg.blob), ...(digital ? { status: "done", progress: 1, text: pg.text, conf: 100, via: "pdf" } : { status: "waiting", progress: 0 }) });
           }
         } else {
           const img = await prepareImage(files[i], shrink);
-          await db.pages.add({ id: uid(), docId, order: ++order, status: "waiting", progress: 0, ...img });
+          await db.pages.add({ id: uid(), docId, order: ++order, status: "waiting", progress: 0, hash: await blobHash(img.blob), ...img });
         }
       } catch (e) { bad++; if (/password/i.test(String((e as Error)?.name) + (e as Error)?.message)) setPdfNote("A PDF is password-protected. Remove the password and add it again."); }
     }
     setPrep(null); setSkipped(bad); await db.docs.update(docId, { updatedAt: Date.now() });
     if (input.current) input.current.value = "";
   }
-  const swap = async (a: Page, b?: Page) => { if (!b) return; await db.transaction("rw", db.pages, async () => { await db.pages.update(a.id, { order: b.order }); await db.pages.update(b.id, { order: a.order }); }); };
+  const swap = async (a: Page, b?: Page) => { if (!b) return; await db.transaction("rw", db.pages, async () => { await db.pages.update(a.id, { order: b.order }); await db.pages.update(b.id, { order: a.order }); await db.docs.update(docId, { updatedAt: Date.now() }); }); };
   const retry = async (id: string) => { await db.pages.update(id, { status: "waiting", error: undefined }); void runDoc(docId); };
   const retryAll = async () => { await db.pages.where("docId").equals(docId).filter(p => p.status === "failed").modify({ status: "waiting", error: undefined }); void runDoc(docId); };
 
@@ -90,7 +91,7 @@ export function BatchScreen({ docId, onBack, onRead }: { docId: string; onBack: 
             <button className="ib sm" aria-label="Move earlier" disabled={idx === 0} onClick={() => swap(pages[idx], pages[idx - 1])}><ArrowLeft size={18} strokeWidth={1.5} /></button>
             <button className="ib sm" aria-label="Move later" disabled={idx === pages.length - 1} onClick={() => swap(pages[idx], pages[idx + 1])}><ArrowRight size={18} strokeWidth={1.5} /></button>
             {pages[idx].status !== "waiting" && pages[idx].status !== "processing" && <button className="ib sm" aria-label="Transcribe again" onClick={() => retry(sel)}><RotateCcw size={18} strokeWidth={1.5} /></button>}
-            <button className="ib sm" aria-label="Remove page" disabled={pages[idx].status === "processing"} onClick={async () => { await db.pages.delete(sel); setSel(null); }}><Trash2 size={18} strokeWidth={1.5} /></button>
+            <button className="ib sm" aria-label="Remove page" disabled={pages[idx].status === "processing"} onClick={async () => { await db.pages.delete(sel); await db.docs.update(docId, { updatedAt: Date.now() }); setSel(null); }}><Trash2 size={18} strokeWidth={1.5} /></button>
           </div>
         )}
         {pages.some(p => p.status === "failed") && <p className="muted" style={{ fontSize: 13, marginTop: 12 }}>{pages.find(p => p.status === "failed")?.error}</p>}

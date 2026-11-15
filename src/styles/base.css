@@ -268,3 +268,13 @@ table.xlgrid{border-collapse:collapse;font-size:var(--fs-sm);min-width:100%}
 .sources a{color:var(--ink);overflow-wrap:anywhere}.sources small{display:block;color:var(--muted)}
 .mem{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) 0;border-bottom:1px solid var(--line);font-size:var(--fs-sm)}
 .mem-btn{color:var(--accent);min-height:36px;padding:0 var(--s2);font-size:var(--fs-xs)}
+
+/* photos, projects, caching */
+.msg-imgs{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-bottom:6px}
+.msg-img{width:84px;height:84px;object-fit:cover;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface)}.msg-img.ph{display:inline-block}
+.photo-chip{position:relative;display:inline-block;margin-top:4px}
+.photo-chip img{width:56px;height:56px;object-fit:cover;border-radius:var(--r-sm);border:1px solid var(--line);display:block}
+.photo-chip button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--surface);display:grid;place-items:center}
+.proj-line{margin:0 var(--s4) var(--s2);font-size:var(--fs-xs);color:var(--muted)}
+.stat-list{list-style:none;padding:0;font-size:var(--fs-sm)}.stat-list li{display:flex;justify-content:space-between;gap:var(--s3);padding:6px 0;border-top:1px solid var(--line)}
+.flash{animation:flash 1.8s ease-out}@keyframes flash{0%,40%{background:var(--accent-soft);box-shadow:0 0 0 6px var(--accent-soft);border-radius:8px}100%{background:transparent;box-shadow:0 0 0 6px transparent}}

@@ -5,6 +5,8 @@ import { PROVIDERS, type ProviderDef } from "../providers/registry";
 import { db } from "../data/db";
 import { addMemory, clearMemories, deleteMemory, memoryOn, setMemoryOn, updateMemory } from "../memory/store";
 import { tavilySearch } from "../search/tavily";
+import { cacheSizes, clearCaches, respCacheOn, setRespCacheOn } from "../cache/response";
+import { readStats, resetStats } from "../cache/stats";
 import { getKey, setKey, removeKey } from "../providers/keys";
 import { providerFetch } from "../providers/http";
 import { getInstructions, setInstructions, getVisuals, setVisuals, type Visuals } from "../providers/prefs";
@@ -75,6 +77,28 @@ function SearchPanel({ onKeyChange }: { onKeyChange: (id: string) => void }) {
   );
 }
 
+function CachePanel() {
+  const sizes = useLiveQuery(() => cacheSizes(), []) ?? { answers: 0, bytes: 0, searches: 0 };
+  const [on, setOn] = useState(respCacheOn), [tick, setTick] = useState(0), u = monthUsage(), st = readStats(), rate = u.inTok ? Math.round(((u.cached ?? 0) / u.inTok) * 100) : 0;
+  void tick;
+  return (
+    <section className="panel">
+      <h2 className="eyebrow">Caching</h2>
+      <p style={{ marginTop: 8 }}><b>{rate}%</b> of input tokens this month were served from the provider's cache <span className="muted">({fmtTok(u.cached ?? 0)} of {fmtTok(u.inTok)})</span></p>
+      <p className="muted" style={{ fontSize: 13, margin: "4px 0 12px" }}>DeepSeek and Grok bill cached input at a fraction of the normal price. The app keeps each chat's instructions fixed and only adds to the end, so the provider can recognise the start of every request.</p>
+      <div className="row" style={{ justifyContent: "space-between", padding: 0 }}><span>Reuse saved answers</span><button className="toggle" role="switch" aria-checked={on} aria-label="Reuse saved answers" onClick={() => { setOn(!on); setRespCacheOn(!on); }} /></div>
+      <p className="muted" style={{ fontSize: 13, margin: "4px 0 12px" }}>An identical request (same model, same chat so far) gets its saved answer instantly, at no cost. Regenerate always asks again.</p>
+      <ul className="stat-list">
+        <li><span>Saved answers</span><b>{sizes.answers} · {(sizes.bytes / 1024).toFixed(0)} KB</b></li>
+        <li><span>Answers reused</span><b>{st.respHits} · <span className="d-estimate">{fmtCost(st.respSavedUsd)} saved</span></b></li>
+        <li><span>Saved searches</span><b>{sizes.searches} · reused {st.searchHits}×</b></li>
+        <li><span>Photos not re-transcribed</span><b>{st.ocrReused}</b></li>
+      </ul>
+      <button className="btn" style={{ height: 36, marginTop: 12 }} onClick={async () => { await clearCaches(); resetStats(); setTick(t => t + 1); }}>Clear saved answers and searches</button>
+    </section>
+  );
+}
+
 function MemoryPanel() {
   const items = useLiveQuery(() => db.memories.orderBy("updatedAt").reverse().toArray(), []) ?? [];
   const [on, setOn] = useState(memoryOn), [draft, setDraft] = useState(""), [edit, setEdit] = useState<string | null>(null), [text, setText] = useState(""), [sure, setSure] = useState(false);
@@ -113,21 +137,22 @@ export function SettingsScreen({ onMenu, onKeyChange }: { onMenu: () => void; on
           <p className="muted" style={{ fontSize: 13 }}>{soon} arrive in a later stage.</p>
           <SearchPanel onKeyChange={onKeyChange} />
           <MemoryPanel />
+          <CachePanel />
           <section className="panel">
             <h2 className="eyebrow">Visuals in answers</h2>
             <div className="seg" role="radiogroup" aria-label="Visuals" style={{ marginTop: 12 }}>
               {(["rich", "simple"] as Visuals[]).map(m => <button key={m} role="radio" aria-checked={vis === m} onClick={() => { setVis(m); setVisuals(m); }}>{m === "rich" ? "Rich" : "Simple"}</button>)}</div>
-            <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>Rich lets the AI draw charts, diagrams, step-by-step explainers and calculators inside its answers. Simple keeps answers to text unless you ask for a visual.</p>
+            <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>Rich lets the AI draw charts, diagrams, step-by-step explainers and calculators inside its answers. Simple keeps answers to text unless you ask for a visual. Applies to new chats.</p>
           </section>
           <section className="panel">
             <h2 className="eyebrow">Custom instructions</h2>
             <textarea className="field" rows={4} defaultValue={getInstructions()} onBlur={e => setInstructions(e.target.value)} placeholder="e.g. Explain simply. Transcribe word for word when I ask." aria-label="Custom instructions" />
-            <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>Sent with every message. Saved when you leave the box.</p>
+            <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>Applies to new chats. A chat keeps the instructions it started with, so the provider can cache them. Saved when you leave the box.</p>
           </section>
           <section className="panel">
             <h2 className="eyebrow">Usage this month</h2>
             <p style={{ marginTop: 8 }}><span className="d-observed">{fmtTok(u.inTok)} in, {fmtTok(u.outTok)} out</span> · <span className="d-estimate">{fmtCost(u.cost)}</span></p>
-            <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>Token counts come from the provider. The cost is an estimate from published prices and assumes no cache savings.</p>
+            <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>Token counts come from the provider. The cost is an estimate from published prices and counts the cached tokens the provider reports.</p>
           </section>
         </div>
       </main>

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { createWorker, type Worker } from "tesseract.js";
 import { db } from "../data/db";
+import { bump } from "../cache/stats";
 
 const base = import.meta.env.BASE_URL;
 let worker: Promise<Worker> | null = null;
@@ -44,6 +45,10 @@ export async function runDoc(docId: string) {
       const next = (await db.pages.where("docId").equals(docId).sortBy("order")).find(p => p.status === "waiting");
       if (!next) break;
       await db.pages.update(next.id, { status: "processing", progress: 0, error: undefined });
+      if (next.hash) { // the same photo was transcribed before: reuse it instead of running OCR again
+        const twin = await db.pages.where("hash").equals(next.hash).filter(p => p.id !== next.id && p.status === "done" && !!p.text).first();
+        if (twin) { await db.pages.update(next.id, { status: "done", progress: 1, text: twin.text, conf: twin.conf, via: twin.via, reused: true }); bump("ocrReused"); continue; }
+      }
       let last = 0;
       try {
         const r = await recognize(next.blob, p => { const q = Math.round(p * 20); if (q !== last) { last = q; void db.pages.update(next.id, { progress: p }); } });

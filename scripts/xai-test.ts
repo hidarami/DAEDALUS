@@ -2,10 +2,10 @@
 import { streamReply, generateTitle } from "../src/providers/chat";
 import { PROVIDERS } from "../src/providers/registry";
 const grok = PROVIDERS.find(p => p.id === "xai")!.models[0];
-let url = "", body: any;
+let url = "", body: any, hdrs: Headers = new Headers();
 const chunk = (d: object, extra = {}) => `data: ${JSON.stringify({ id: "x", object: "chat.completion.chunk", created: 1, model: "grok-4.7", choices: [{ index: 0, delta: d, finish_reason: null }], ...extra })}\n\n`;
 globalThis.fetch = (async (u: any, init: any) => {
-  url = String(u); body = JSON.parse(init.body);
+  url = String(u); body = JSON.parse(init.body); hdrs = new Headers(init.headers);
   if (url.includes("/responses")) {
     let n = 0; const ev = (t: string, o: object) => `event: ${t}\ndata: ${JSON.stringify({ type: t, sequence_number: n++, ...o })}\n\n`;
     const base = { id: "resp_1", object: "response", created_at: 1, model: "grok-4.7", output: [] as any[] };
@@ -30,3 +30,8 @@ for (const t of ["high", "max", "low"] as const) {
 }
 await streamReply({ model: grok, thinking: "off" as any, key: "k", history: hist, signal: new AbortController().signal, onText: () => {} }).catch(() => {});
 console.log("off (unsupported) falls back to:", JSON.stringify(body.reasoning_effort ?? body.reasoning));
+
+await streamReply({ model: grok, thinking: "high", key: "k", history: hist, convId: "chat-abc-123", signal: new AbortController().signal, onText: () => {} });
+console.log("cache routing -> header x-grok-conv-id:", hdrs.get("x-grok-conv-id"), "| body prompt_cache_key:", body.prompt_cache_key);
+await streamReply({ model: grok, thinking: "high", key: "k", history: hist, signal: new AbortController().signal, onText: () => {} });
+console.log("no conversation id -> header:", hdrs.get("x-grok-conv-id"), "| key:", body.prompt_cache_key);

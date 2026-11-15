@@ -1,4 +1,4 @@
-# Workspace (stage 7: inline visuals, search, memory, PDF)
+# Workspace (stage 8: projects, library, photos, continue, caching)
 
 Model-independent AI workspace for study, research and productivity. Capacitor + React + TypeScript.
 
@@ -19,6 +19,7 @@ If the run fails, open the failed step and copy its log to Claude.
 
 ## Notes
 - Visuals (charts, diagrams, step-by-steps, flashcards, quizzes, calculators) render inside replies. Only files (documents, spreadsheets, presentations, web apps, code) become artifacts, or a visual you choose to open as one.
+- Caching: each chat freezes its instructions when it starts and only appends, so DeepSeek and Grok can cache the start of every request (Grok also gets a conversation id). Identical requests reuse a saved answer; searches and photo transcriptions are reused too. Settings > Caching shows what it saved.
 - Web search uses Tavily with your own key (Settings). Memory and chat history stay on the device.
 - OCR runs on the device (Tesseract.js, English). `npm run build` copies its engine and language data into `public/ocr` first; that folder is generated, not committed.
 - `scripts/*-test.ts` check the provider adapters, artifact parsing, formula engine, Excel and PowerPoint export offline (`npx tsx scripts/<file>`). The Excel and PowerPoint tests write files you can open to inspect.

@@ -11,13 +11,14 @@ const NAV: { id: View; label: string; Icon: typeof Library }[] = [
   { id: "library", label: "Library", Icon: Library }, { id: "artifacts", label: "Artifacts", Icon: Shapes }, { id: "settings", label: "Settings", Icon: Settings },
 ];
 interface Props { view: View; activeId: string | null; temporary: boolean; onTemporary: (v: boolean) => void; onGo: (v: View) => void;
-  onNewChat: () => void; onOpenChat: (id: string) => void; onDeleted: (id: string) => void; onClose: () => void }
+  onNewChat: () => void; onOpenChat: (id: string) => void; onDeleted: (id: string) => void; onMoved: (id: string) => void; onClose: () => void }
 
-export function Drawer({ view, activeId, temporary, onTemporary, onGo, onNewChat, onOpenChat, onDeleted, onClose }: Props) {
+export function Drawer({ view, activeId, temporary, onTemporary, onGo, onNewChat, onOpenChat, onDeleted, onMoved, onClose }: Props) {
   const [q, setQ] = useState(""); const [folder, setFolder] = useState<string | null>(null);
   const [adding, setAdding] = useState(false); const [name, setName] = useState(""); const [actions, setActions] = useState<Chat | null>(null);
   const all = useLiveQuery(() => db.chats.orderBy("updatedAt").reverse().toArray(), []) ?? [];
   const folders = useLiveQuery(() => db.folders.orderBy("createdAt").toArray(), []) ?? [];
+  const projects = useLiveQuery(() => db.projects.toArray(), []) ?? [];
   const t = q.trim().toLowerCase();
   const hits = useLiveQuery(async () => t ? new Set((await db.messages.filter(m => m.text.toLowerCase().includes(t)).toArray()).map(m => m.chatId)) : null, [t]);
   const list = all.filter(c => (!folder || c.folderId === folder) && (!t || c.title.toLowerCase().includes(t) || !!hits?.has(c.id)));
@@ -50,14 +51,14 @@ export function Drawer({ view, activeId, temporary, onTemporary, onGo, onNewChat
           {list.length === 0 && <p className="faint">{t ? "No chats match." : "Chats you start will appear here."}</p>}
           {list.map(c => (
             <div key={c.id} className="row chat-row" aria-current={c.id === activeId ? "true" : undefined}>
-              <button className="grow ellip row-main" onClick={() => { onOpenChat(c.id); onClose(); }}>{c.title}</button>
+              <button className="grow ellip row-main" onClick={() => { onOpenChat(c.id); onClose(); }}>{c.title}{c.projectId && projects.find(x => x.id === c.projectId) && <small className="muted" style={{ display: "block" }}>{projects.find(x => x.id === c.projectId)!.name}</small>}</button>
               <button className="ib sm" aria-label={`Options for ${c.title}`} onClick={() => setActions(c)}><MoreHorizontal size={16} strokeWidth={1.5} /></button>
             </div>
           ))}
         </div>
         <div className="usage"><div style={{ display: "flex", justifyContent: "space-between" }}><span>This month</span><span><span className="d-observed">{fmtTok(u.inTok + u.outTok)} tokens</span> · <span className="d-estimate">{fmtCost(u.cost)}</span></span></div></div>
       </aside>
-      {actions && <ChatActions chat={actions} folders={folders} onClose={() => setActions(null)} onDeleted={onDeleted} />}
+      {actions && <ChatActions chat={actions} folders={folders} onClose={() => setActions(null)} onDeleted={onDeleted} onMoved={onMoved} />}
     </>
   );
 }

@@ -5,12 +5,17 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Copy, Check, RefreshCw, Pin, Pencil, ChevronRight, FileText, Globe, Brain } from "lucide-react";
 import type { Msg } from "../providers/chat";
 import { fmtCost, fmtTok } from "../providers/usage";
+import { useObjectUrl } from "../docs/useObjectUrl";
 import { toPlainText } from "../chat/text";
 import { db } from "../data/db";
 import { KIND_LABEL, isKind, splitArtifacts, textOnly, type Seg } from "../artifacts/types";
 import { KindIcon } from "../artifacts/icons";
 import { VisualBlock } from "../artifacts/views/Inline";
 
+function Thumb({ id }: { id: string }) {
+  const row = useLiveQuery(() => db.images.get(id), [id]), url = useObjectUrl(row?.blob);
+  return url ? <img className="msg-img" src={url} alt="Attached photo" /> : <span className="msg-img ph" aria-hidden />;
+}
 function ArtifactCard({ id, seg, streaming, temporary, onOpen }: { id: string; seg: Extract<Seg, { t: "artifact" | "visual" }>; streaming: boolean; temporary?: boolean; onOpen: (id: string) => void }) {
   const a = useLiveQuery(() => db.artifacts.get(id), [id]);
   const kind = isKind(seg.kind) ? seg.kind : null;
@@ -25,20 +30,21 @@ function ArtifactCard({ id, seg, streaming, temporary, onOpen }: { id: string; s
 }
 
 const time = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-interface Props { m: Msg; last: boolean; busy: boolean; onRegenerate: () => void; onPin: () => void; onKeys: () => void; onEdit: (t: string) => void; onOpenArtifact: (id: string) => void; temporary?: boolean; onUndoMemory: (actId: string) => void }
+interface Props { m: Msg; last: boolean; busy: boolean; onRegenerate: () => void; onPin: () => void; onKeys: () => void; onEdit: (t: string) => void; onOpenArtifact: (id: string) => void; temporary?: boolean; onUndoMemory: (actId: string) => void; onContinue: () => void }
 
-export function Message({ m, last, busy, onRegenerate, onPin, onKeys, onEdit, onOpenArtifact, temporary, onUndoMemory }: Props) {
+export function Message({ m, last, busy, onRegenerate, onPin, onKeys, onEdit, onOpenArtifact, temporary, onUndoMemory, onContinue }: Props) {
   const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState(false); const [draft, setDraft] = useState(m.text);
   const copy = async () => { try { await navigator.clipboard.writeText(toPlainText(textOnly(m.text))); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked */ } };
 
   if (m.role === "user") return (
-    <div className={"msg-user" + (editing ? " editing" : "")}>
+    <div className={"msg-user" + (editing ? " editing" : "")} data-mid={m.id}>
       {editing ? (<>
         <textarea className="edit" value={draft} onChange={e => setDraft(e.target.value)} aria-label="Edit message" rows={3} />
         <div className="edit-row"><button className="btn" style={{ height: 36 }} onClick={() => { setEditing(false); setDraft(m.text); }}>Cancel</button>
           <button className="btn primary" style={{ height: 36 }} disabled={!draft.trim()} onClick={() => { setEditing(false); onEdit(draft.trim()); }}>Save and resend</button></div>
       </>) : (<>
+        {m.imgs?.length ? <div className="msg-imgs">{m.imgs.map(i => <Thumb key={i} id={i} />)}</div> : null}
         <p>{m.text}</p>
         {m.docs?.map(d => <span key={d.id} className="doc-chip"><FileText size={13} strokeWidth={1.5} aria-hidden />{d.title} · {d.pages}p</span>)}
         <span className="meta">{!busy && <button className="ib sm" aria-label="Edit message" onClick={() => { setDraft(m.text); setEditing(true); }}><Pencil size={14} strokeWidth={1.5} /></button>}{time(m.ts)}</span>
@@ -52,11 +58,11 @@ export function Message({ m, last, busy, onRegenerate, onPin, onKeys, onEdit, on
     : <a href={href} target="_blank" rel="noreferrer">{children}</a>;
   const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
   return (
-    <article className="msg-ai" aria-busy={streaming}>
+    <article className="msg-ai" aria-busy={streaming} data-mid={m.id}>
       {m.activity?.map(a => (
         <p key={a.id} className={`activity ${a.status}`} role="status">
           {a.kind === "search" ? <Globe size={14} strokeWidth={1.5} aria-hidden /> : <Brain size={14} strokeWidth={1.5} aria-hidden />}
-          <span>{a.kind === "search" ? (a.status === "running" ? `Searching the web for “${a.text}”…` : a.status === "error" ? `Search failed: ${a.text}` : `Searched the web: “${a.text}” · ${a.n} ${a.n === 1 ? "source" : "sources"}`)
+          <span>{a.kind === "search" ? (a.status === "running" ? `Searching the web for “${a.text}”…` : a.status === "error" ? `Search failed: ${a.text}` : `Searched the web: “${a.text}” · ${a.n} ${a.n === 1 ? "source" : "sources"}${a.cached ? " · saved result" : ""}`)
             : a.undone ? "Removed from memory" : `Saved to memory: “${a.text}”`}</span>
           {a.kind === "memory" && !a.undone && !busy && <button onClick={() => onUndoMemory(a.id)}>Undo</button>}
         </p>))}
@@ -74,13 +80,17 @@ export function Message({ m, last, busy, onRegenerate, onPin, onKeys, onEdit, on
             <button className="btn" style={{ height: 36 }} onClick={onRegenerate}>Retry</button>
           </div></div></div>
       )}
+      {!streaming && last && m.text && (m.finish === "length" || m.finish === "stopped") && (
+        <div className="notice" role="status"><div><strong>{m.finish === "length" ? "The reply hit the length limit and was cut off." : "The reply stopped before it finished."}</strong>
+          <div style={{ marginTop: 8 }}><button className="btn primary" style={{ height: 36 }} onClick={onContinue}>Continue</button></div></div></div>)}
       {!streaming && m.text && (
         <div className="actions">
           <button className="ib sm" aria-label="Copy without formatting" onClick={copy}>{copied ? <Check size={16} /> : <Copy size={16} strokeWidth={1.5} />}</button>
           {last && <button className="ib sm" aria-label="Regenerate" onClick={onRegenerate}><RefreshCw size={16} strokeWidth={1.5} /></button>}
           <button className="ib sm" aria-label={m.pinned ? "Unpin message" : "Pin message"} aria-pressed={!!m.pinned} onClick={onPin}><Pin size={16} strokeWidth={1.5} fill={m.pinned ? "currentColor" : "none"} /></button>
           <span className="meta">{time(m.ts)}{m.model ? ` · ${m.model}` : ""}
-            {m.usage && <> · <span className="d-observed">{fmtTok(m.usage.inTok)} in, {fmtTok(m.usage.outTok)} out</span> · <span className="d-estimate">{fmtCost(m.usage.cost)}</span></>}</span>
+            {m.cached ? <> · <span className="d-source" title="An identical request was answered before, so nothing was sent to the provider">Saved answer, no cost</span></>
+              : m.usage && <> · <span className="d-observed">{fmtTok(m.usage.inTok)} in{m.usage.cached ? ` (${Math.round((m.usage.cached / Math.max(m.usage.inTok, 1)) * 100)}% cached)` : ""}, {fmtTok(m.usage.outTok)} out</span> · <span className="d-estimate">{fmtCost(m.usage.cost)}</span></>}</span>
         </div>
       )}
     </article>

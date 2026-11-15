@@ -1,4 +1,4 @@
-import { generateText, streamText, stepCountIs, type ToolSet } from "ai";
+import { generateText, streamText, stepCountIs, type ModelMessage, type ToolSet } from "ai";
 import type { Activity } from "../chat/tools";
 import type { Source } from "../search/tavily";
 import { createDeepSeek } from "@ai-sdk/deepseek";
@@ -10,11 +10,11 @@ export interface DocRef { id: string; title: string; pages: number }
 export interface Msg {
   id: string; role: "user" | "assistant"; text: string; ts: number;
   pinned?: boolean; error?: { text: string; needsKey?: boolean };
-  model?: string; docs?: DocRef[]; activity?: Activity[]; sources?: Source[]; usage?: { inTok: number; outTok: number; cost: number };
+  model?: string; docs?: DocRef[]; imgs?: string[]; cached?: boolean; finish?: "stop" | "length" | "stopped"; activity?: Activity[]; sources?: Source[]; usage?: { inTok: number; outTok: number; cost: number; cached?: number };
 }
 
 /** The one place that turns (provider, model, thinking) into an AI SDK model. Add providers here. */
-function build(model: ModelDef, key: string, wanted: Thinking) {
+function build(model: ModelDef, key: string, wanted: Thinking, convId?: string) {
   const thinking = model.thinking.includes(wanted) ? wanted : model.default;
   switch (model.provider) {
     case "deepseek": {
@@ -24,20 +24,26 @@ function build(model: ModelDef, key: string, wanted: Thinking) {
       return { lm: createDeepSeek({ apiKey: key, fetch: providerFetch(patch) })(model.id), options: undefined };
     }
     case "xai":
-      return { lm: createXai({ apiKey: key, fetch: providerFetch() })(model.id),
+      // xAI caches the start of the prompt; the conversation id routes every turn to the same server so the cache is found.
+      return { lm: createXai({ apiKey: key, headers: convId ? { "x-grok-conv-id": convId } : undefined,
+          fetch: providerFetch(convId ? b => ({ ...b, prompt_cache_key: convId }) : undefined) })(model.id),
         options: { xai: { reasoningEffort: thinking === "max" ? "xhigh" : thinking } } };
     default: throw new Error(`${model.provider} isn't connected yet`);
   }
 }
 
+export const effectiveThinking = (m: ModelDef, t: Thinking): Thinking => (m.thinking.includes(t) ? t : m.default);
+export interface WireMsg { role: "user" | "assistant"; text: string; images?: { data: Uint8Array; mediaType: string }[] }
 export async function streamReply(o: {
-  model: ModelDef; thinking: Thinking; key: string; history: Msg[]; system?: string; tools?: ToolSet; signal: AbortSignal; onText: (t: string) => void;
+  model: ModelDef; thinking: Thinking; key: string; history: WireMsg[]; system?: string; tools?: ToolSet; convId?: string; signal: AbortSignal; onText: (t: string) => void;
 }) {
   let failure: unknown;
-  const b = build(o.model, o.key, o.thinking);
+  const b = build(o.model, o.key, o.thinking, o.convId);
   const result = streamText({
     model: b.lm, providerOptions: b.options,
-    messages: o.history.map(m => ({ role: m.role, content: m.text })),
+    messages: o.history.map(m => (m.images?.length
+      ? { role: m.role, content: [{ type: "text" as const, text: m.text }, ...m.images.map(i => ({ type: "file" as const, mediaType: i.mediaType, data: i.data }))] }
+      : { role: m.role, content: m.text })) as ModelMessage[],
     system: o.system || undefined, tools: o.tools, stopWhen: o.tools ? stepCountIs(5) : undefined,
     abortSignal: o.signal,
     onError: ({ error }) => { failure = error; },
@@ -45,8 +51,8 @@ export async function streamReply(o: {
   let text = "";
   for await (const chunk of result.textStream) { text += chunk; o.onText(text); }
   if (failure) throw failure;
-  const u = await result.totalUsage;
-  return { text, inTok: u.inputTokens ?? 0, outTok: u.outputTokens ?? 0 };
+  const u = await result.totalUsage, fin = await result.finishReason;
+  return { text, inTok: u.inputTokens ?? 0, outTok: u.outputTokens ?? 0, cached: u.inputTokenDetails?.cacheReadTokens ?? 0, finish: (fin === "length" ? "length" : "stop") as "length" | "stop" };
 }
 
 /** Plain-language error for the person using the app. */

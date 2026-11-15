@@ -44,8 +44,8 @@ export const isPeak = (d = new Date()) => {
   const wd = d.getUTCDay(), h = d.getUTCHours();
   return wd >= 1 && wd <= 5 && ((h >= 1 && h < 4) || (h >= 6 && h < 10));
 };
-/** Upper-bound estimate: assumes every input token was a cache miss. */
-export const estimateCost = (m: ModelDef, inTok: number, outTok: number, d = new Date()) => {
-  const r = isPeak(d) ? m.peak : m.offPeak;
-  return (inTok * r.miss + outTok * r.out) / 1e6;
+/** Cost from published prices. `cached` is the number of input tokens the provider says it served from its cache. */
+export const estimateCost = (m: ModelDef, inTok: number, outTok: number, cached = 0, d = new Date()) => {
+  const r = isPeak(d) ? m.peak : m.offPeak, hit = Math.min(cached, inTok);
+  return ((inTok - hit) * r.miss + hit * r.hit + outTok * r.out) / 1e6;
 };
