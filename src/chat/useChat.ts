@@ -68,6 +68,10 @@ export function useChat(model: ModelDef, thinking: Thinking, temporary: boolean,
     const ac = new AbortController(), id = o.appendTo ?? uid(), base = o.appendTo ? history.find(m => m.id === id)?.text ?? "" : "";
     abort.current = ac; setBusy(true);
     if (!o.appendTo) set(() => [...history, { id, role: "assistant", text: "", ts: Date.now(), model: model.name }]);
+    if (!temporary && idRef.current && !o.appendTo) { // saved as soon as you send, so the chat's menu and title work right away
+      await persistChat(idRef.current, history, model.id, { projectId: projRef.current ?? undefined });
+      if (history.length === 1) await db.chats.update(idRef.current, { title: history[0].text.replace(/\s+/g, " ").slice(0, 40) });
+    }
     const patch = (p: Partial<Msg>) => set(cur => cur.map(m => (m.id === id ? { ...m, ...p } : m)));
     if (o.appendTo) patch({ error: undefined, finish: undefined });
     try {
@@ -123,6 +127,14 @@ export function useChat(model: ModelDef, thinking: Thinking, temporary: boolean,
       const a = ref.current.find(m => m.id === msgId)?.activity?.find(x => x.id === actId); if (!a?.memoryId) return;
       await deleteMemory(a.memoryId);
       set(cur => cur.map(m => (m.id === msgId ? { ...m, activity: m.activity?.map(x => (x.id === actId ? { ...x, undone: true } : x)) } : m))); void save();
+    },
+    /** Turn a temporary chat into a regular saved one. */
+    adopt: async () => {
+      if (idRef.current || !ref.current.length) return;
+      const id = uid(); idRef.current = id; convRef.current = id; sysRef.current = null; setChatId(id); // instructions are rebuilt, now with visuals and memory
+      await persistChat(id, ref.current, model.id, { projectId: projRef.current ?? undefined });
+      await db.chats.update(id, { title: ref.current[0].text.replace(/\s+/g, " ").slice(0, 40) });
+      if (ref.current.length >= 2) void autoTitle(id);
     },
     /** Start a fresh chat, optionally inside a project. */
     reset: (project: string | null = null) => { abort.current?.abort(); idRef.current = null; convRef.current = null; sysRef.current = null; projRef.current = project; setProjectState(project); setChatId(null); set(() => []); },

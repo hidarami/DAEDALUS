@@ -1,4 +1,4 @@
-# Workspace (stage 8: projects, library, photos, continue, caching)
+# Workspace (stage 8b: header, menus and sources redesign)
 
 Model-independent AI workspace for study, research and productivity. Capacitor + React + TypeScript.
 

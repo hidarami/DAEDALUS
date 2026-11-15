@@ -11,6 +11,9 @@ import { db } from "../data/db";
 import { KIND_LABEL, isKind, splitArtifacts, textOnly, type Seg } from "../artifacts/types";
 import { KindIcon } from "../artifacts/icons";
 import { VisualBlock } from "../artifacts/views/Inline";
+import { SourcesSheet } from "./SourcesSheet";
+import { useLongPress } from "./useLongPress";
+import { usePref } from "../providers/usePref";
 
 function Thumb({ id }: { id: string }) {
   const row = useLiveQuery(() => db.images.get(id), [id]), url = useObjectUrl(row?.blob);
@@ -32,31 +35,45 @@ function ArtifactCard({ id, seg, streaming, temporary, onOpen }: { id: string; s
 const time = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 interface Props { m: Msg; last: boolean; busy: boolean; onRegenerate: () => void; onPin: () => void; onKeys: () => void; onEdit: (t: string) => void; onOpenArtifact: (id: string) => void; temporary?: boolean; onUndoMemory: (actId: string) => void; onContinue: () => void }
 
-export function Message({ m, last, busy, onRegenerate, onPin, onKeys, onEdit, onOpenArtifact, temporary, onUndoMemory, onContinue }: Props) {
-  const [copied, setCopied] = useState(false);
-  const [editing, setEditing] = useState(false); const [draft, setDraft] = useState(m.text);
-  const copy = async () => { try { await navigator.clipboard.writeText(toPlainText(textOnly(m.text))); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked */ } };
-
-  if (m.role === "user") return (
-    <div className={"msg-user" + (editing ? " editing" : "")} data-mid={m.id}>
+/** Your own message: clean by default. Edit, copy and pin appear in a menu when you press and hold. */
+function UserMessage({ m, busy, onPin, onEdit }: Pick<Props, "m" | "busy" | "onPin" | "onEdit">) {
+  const [menu, setMenu] = useState(false), [editing, setEditing] = useState(false), [draft, setDraft] = useState(m.text), [copied, setCopied] = useState(false);
+  const lp = useLongPress(() => setMenu(true));
+  const copy = async () => { try { await navigator.clipboard.writeText(m.text); setCopied(true); setTimeout(() => { setCopied(false); setMenu(false); }, 900); } catch { setMenu(false); } };
+  return (
+    <div className={"msg-user" + (editing ? " editing" : "")} data-mid={m.id} {...(editing ? {} : lp)}>
       {editing ? (<>
         <textarea className="edit" value={draft} onChange={e => setDraft(e.target.value)} aria-label="Edit message" rows={3} />
         <div className="edit-row"><button className="btn" style={{ height: 36 }} onClick={() => { setEditing(false); setDraft(m.text); }}>Cancel</button>
           <button className="btn primary" style={{ height: 36 }} disabled={!draft.trim()} onClick={() => { setEditing(false); onEdit(draft.trim()); }}>Save and resend</button></div>
       </>) : (<>
         {m.imgs?.length ? <div className="msg-imgs">{m.imgs.map(i => <Thumb key={i} id={i} />)}</div> : null}
-        <p>{m.text}</p>
+        <p className="bubble">{m.text}</p>
         {m.docs?.map(d => <span key={d.id} className="doc-chip"><FileText size={13} strokeWidth={1.5} aria-hidden />{d.title} · {d.pages}p</span>)}
-        <span className="meta">{!busy && <button className="ib sm" aria-label="Edit message" onClick={() => { setDraft(m.text); setEditing(true); }}><Pencil size={14} strokeWidth={1.5} /></button>}{time(m.ts)}</span>
       </>)}
+      {menu && <>
+        <div className="scrim clear" onClick={e => { e.stopPropagation(); setMenu(false); }} />
+        <div className="dropdown msg-menu" role="menu" aria-label="Message options" onClick={e => e.stopPropagation()}>
+          <p className="dd-head">Sent {time(m.ts)}</p>
+          <button role="menuitem" disabled={busy} onClick={() => { setMenu(false); setDraft(m.text); setEditing(true); }}><Pencil size={18} strokeWidth={1.5} aria-hidden />Edit</button>
+          <button role="menuitem" onClick={copy}>{copied ? <Check size={18} aria-hidden /> : <Copy size={18} strokeWidth={1.5} aria-hidden />}{copied ? "Copied" : "Copy"}</button>
+          <button role="menuitem" onClick={() => { onPin(); setMenu(false); }}><Pin size={18} strokeWidth={1.5} fill={m.pinned ? "currentColor" : "none"} aria-hidden />{m.pinned ? "Unpin message" : "Pin message"}</button>
+        </div></>}
     </div>
   );
-  const streaming = busy && last, nSrc = m.sources?.length ?? 0, [hot, setHot] = useState<number | null>(null);
-  const withCites = (t: string) => (nSrc ? t.replace(/\[(\d{1,2})\](?!\()/g, (x, d) => (Number(d) >= 1 && Number(d) <= nSrc ? `[${d}](#cite-${d})` : x)) : t);
+}
+
+export function Message(props: Props) {
+  const { m, last, busy, onRegenerate, onPin, onKeys, onEdit, onOpenArtifact, temporary, onUndoMemory, onContinue } = props;
+  const [copied, setCopied] = useState(false), [srcOpen, setSrcOpen] = useState(false), [hot, setHot] = useState<number | null>(null), [cites] = usePref("ws.cites", "show");
+  if (m.role === "user") return <UserMessage m={m} busy={busy} onPin={onPin} onEdit={onEdit} />;
+  const copy = async () => { try { await navigator.clipboard.writeText(toPlainText(textOnly(m.text))); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked */ } };
+  const streaming = busy && last, nSrc = m.sources?.length ?? 0, valid = (d: string) => Number(d) >= 1 && Number(d) <= nSrc;
+  // Numbers in the text: shown as tappable chips, or removed entirely when the reader prefers a cleaner look.
+  const withCites = (t: string) => !nSrc ? t : cites === "show" ? t.replace(/\[(\d{1,2})\](?!\()/g, (x, d) => (valid(d) ? `[${d}](#cite-${d})` : x)) : t.replace(/\s*\[(\d{1,2})\](?!\()/g, (x, d) => (valid(d) ? "" : x));
   const link = ({ href, children }: { href?: string; children?: React.ReactNode }) => href?.startsWith("#cite-")
-    ? <button className="cite" aria-label={`Source ${href.slice(6)}`} onClick={() => setHot(Number(href.slice(6)))}>{children}</button>
+    ? <button className="cite" aria-label={`Source ${href.slice(6)}`} onClick={() => { setHot(Number(href.slice(6))); setSrcOpen(true); }}>{children}</button>
     : <a href={href} target="_blank" rel="noreferrer">{children}</a>;
-  const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
   return (
     <article className="msg-ai" aria-busy={streaming} data-mid={m.id}>
       {m.activity?.map(a => (
@@ -71,8 +88,6 @@ export function Message({ m, last, busy, onRegenerate, onPin, onKeys, onEdit, on
           : g.t === "visual" ? <VisualBlock key={k} id={`${m.id}:v${g.idx}`} kind={g.kind} title={g.title} content={g.content} complete={g.complete} onOpenArtifact={onOpenArtifact} />
           : <ArtifactCard key={k} id={`${m.id}:${g.idx}`} seg={g} streaming={streaming} temporary={temporary} onOpen={onOpenArtifact} />)
         : !m.error && <p className="muted">Thinking…</p>}
-      {nSrc > 0 && <details className="sources" open={hot !== null}><summary>Sources · {nSrc}</summary>
-        <ol>{m.sources!.map(x => <li key={x.n} className={hot === x.n ? "hot" : ""}><a href={x.url} target="_blank" rel="noreferrer">{x.title}</a><small>{host(x.url)}</small></li>)}</ol></details>}
       {m.error && (
         <div className="notice" role="alert"><div><strong>{m.error.text}</strong>
           <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
@@ -88,11 +103,13 @@ export function Message({ m, last, busy, onRegenerate, onPin, onKeys, onEdit, on
           <button className="ib sm" aria-label="Copy without formatting" onClick={copy}>{copied ? <Check size={16} /> : <Copy size={16} strokeWidth={1.5} />}</button>
           {last && <button className="ib sm" aria-label="Regenerate" onClick={onRegenerate}><RefreshCw size={16} strokeWidth={1.5} /></button>}
           <button className="ib sm" aria-label={m.pinned ? "Unpin message" : "Pin message"} aria-pressed={!!m.pinned} onClick={onPin}><Pin size={16} strokeWidth={1.5} fill={m.pinned ? "currentColor" : "none"} /></button>
+          {nSrc > 0 && <button className="src-pill" onClick={() => { setHot(null); setSrcOpen(true); }} aria-label={`Sources, ${nSrc}`}><Globe size={14} strokeWidth={1.5} aria-hidden />Sources · {nSrc}</button>}
           <span className="meta">{time(m.ts)}{m.model ? ` · ${m.model}` : ""}
             {m.cached ? <> · <span className="d-source" title="An identical request was answered before, so nothing was sent to the provider">Saved answer, no cost</span></>
               : m.usage && <> · <span className="d-observed">{fmtTok(m.usage.inTok)} in{m.usage.cached ? ` (${Math.round((m.usage.cached / Math.max(m.usage.inTok, 1)) * 100)}% cached)` : ""}, {fmtTok(m.usage.outTok)} out</span> · <span className="d-estimate">{fmtCost(m.usage.cost)}</span></>}</span>
         </div>
       )}
+      {srcOpen && nSrc > 0 && <SourcesSheet sources={m.sources!} hot={hot} onClose={() => setSrcOpen(false)} />}
     </article>
   );
 }

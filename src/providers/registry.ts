@@ -49,3 +49,6 @@ export const estimateCost = (m: ModelDef, inTok: number, outTok: number, cached 
   const r = isPeak(d) ? m.peak : m.offPeak, hit = Math.min(cached, inTok);
   return ((inTok - hit) * r.miss + hit * r.hit + outTok * r.out) / 1e6;
 };
+
+/** A shorter model name for tight spaces: "DeepSeek Flash" becomes "Flash". */
+export const shortName = (m: ModelDef) => m.name.replace(/^DeepSeek /, "");

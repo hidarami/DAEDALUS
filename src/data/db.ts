@@ -2,7 +2,7 @@ import Dexie, { type Table } from "dexie";
 import type { Msg } from "../providers/chat";
 
 /** Local database. Later stages add tables (documents, pages, artifacts) as new Dexie versions. */
-export interface Chat { id: string; title: string; folderId?: string; projectId?: string; system?: string; createdAt: number; updatedAt: number; modelId: string }
+export interface Chat { id: string; title: string; pinned?: boolean; home?: boolean; folderId?: string; projectId?: string; system?: string; createdAt: number; updatedAt: number; modelId: string }
 export interface Folder { id: string; name: string; createdAt: number }
 export interface Doc { id: string; title: string; createdAt: number; updatedAt: number }
 export type PageStatus = "waiting" | "processing" | "done" | "failed";

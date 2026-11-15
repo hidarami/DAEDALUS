@@ -40,6 +40,12 @@ export default function App() {
   const [search, setSearchState] = useState(() => { try { return localStorage.getItem("ws.search") === "1"; } catch { return false; } });
   const setSearch = (v: boolean) => { setSearchState(v); try { localStorage.setItem("ws.search", v ? "1" : "0"); } catch { /* ignore */ } };
   const chat = useChat(model, thinking, temporary, search, () => setUsageTick(t => t + 1));
+  const chatRow = useLiveQuery(() => (chat.chatId ? db.chats.get(chat.chatId) : undefined), [chat.chatId]);
+  const [toast, setToast] = useState<string | null>(null);
+  const flash = (m: string) => { setToast(m); window.setTimeout(() => setToast(null), 1800); };
+  const title = temporary ? "Temporary chat" : chat.msgs.length ? chatRow?.title ?? "New chat" : "New chat";
+  /** A temporary chat is gone the moment you leave it. */
+  const leaveTemp = () => { if (temporary) { chat.reset(); setTemporary(false); } };
   const project = useLiveQuery(() => (chat.projectId ? db.projects.get(chat.projectId) : undefined), [chat.projectId]);
   const pickModel = (m: ModelDef) => { setModel(m); setThinking(m.default); };
   const openMenu = () => setDrawer(true);
@@ -57,7 +63,8 @@ export default function App() {
   };
 
   let body;
-  if (view === "chat") body = <ChatScreen projectName={project?.name} focusMsg={focus} onFocused={() => setFocus(null)} search={search} onSearch={setSearch} searchReady={!!getKey("tavily") && keyTick >= 0}
+  if (view === "chat") body = <ChatScreen title={title} chatRow={chatRow} onGhost={() => { if (!chat.msgs.length) setTemporary(!temporary); }} onAdopt={async () => { await chat.adopt(); setTemporary(false); flash("Moved to your chats"); }}
+    onDiscard={() => { chat.reset(); setTemporary(false); }} onToast={flash} onDeleted={id => { if (id === chat.chatId) chat.reset(); }} onMoved={id => { if (id === chat.chatId) void chat.open(id); }} onOpenChat={id => openChat(id)} projectName={project?.name} focusMsg={focus} onFocused={() => setFocus(null)} search={search} onSearch={setSearch} searchReady={!!getKey("tavily") && keyTick >= 0}
     seed={seed} onSeedUsed={() => setSeed(null)} onOpenArtifact={id => openArtifact(id, "chat")} model={model} thinking={thinking} temporary={temporary} hasKey={hasKey} {...chat} onMenu={openMenu} onModel={() => setSheet(true)} onKeys={toKeys} />;
   else if (view === "settings") body = <SettingsScreen onMenu={openMenu} onKeyChange={(pid: string) => { setKeyTick(t => t + 1); if (!getKey(model.provider) && getKey(pid)) { const m = PROVIDERS.find(x => x.id === pid)?.models[0]; if (m) pickModel(m); } }} />;
   else if (view === "library") {
@@ -82,11 +89,12 @@ export default function App() {
   return (
     <div className="app">
       <ErrorBoundary key={`${view}-${route?.screen}-${art?.id}-${projId}`}>{body}</ErrorBoundary>
-      {drawer && <Drawer view={view} temporary={temporary} activeId={chat.chatId} onTemporary={v => { chat.reset(); setTemporary(v); }}
-        onGo={v => { setRoute(null); setArt(null); if (v === "projects") setProjId(null); setView(v); }}
-        onNewChat={() => { chat.reset(); setFocus(null); setView("chat"); }} onOpenChat={id => openChat(id)}
+      {drawer && <Drawer view={view} activeId={chat.chatId}
+        onGo={v => { if (v !== "chat") leaveTemp(); setRoute(null); setArt(null); if (v === "projects") setProjId(null); setView(v); }}
+        onNewChat={() => { chat.reset(); setTemporary(false); setFocus(null); setView("chat"); }} onOpenChat={id => openChat(id)} onToast={flash}
         onDeleted={id => { if (id === chat.chatId) chat.reset(); }} onMoved={id => { if (id === chat.chatId) void chat.open(id); }} onClose={() => setDrawer(false)} />}
       {sheet && <ModelSheet model={model} thinking={thinking} onModel={pickModel} onThinking={setThinking} onKeys={toKeys} onClose={() => setSheet(false)} />}
+      {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
 }

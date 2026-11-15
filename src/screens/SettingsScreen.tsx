@@ -10,6 +10,7 @@ import { readStats, resetStats } from "../cache/stats";
 import { getKey, setKey, removeKey } from "../providers/keys";
 import { providerFetch } from "../providers/http";
 import { getInstructions, setInstructions, getVisuals, setVisuals, type Visuals } from "../providers/prefs";
+import { usePref } from "../providers/usePref";
 import { fmtCost, fmtTok, monthUsage } from "../providers/usage";
 
 type Status = { kind: "ok" | "bad" | "busy"; text: string } | null;
@@ -125,7 +126,7 @@ function MemoryPanel() {
 }
 
 export function SettingsScreen({ onMenu, onKeyChange }: { onMenu: () => void; onKeyChange: (providerId: string) => void }) {
-  const u = monthUsage(), [vis, setVis] = useState<Visuals>(getVisuals);
+  const u = monthUsage(), [vis, setVis] = useState<Visuals>(getVisuals), [cites, setCites] = usePref("ws.cites", "show");
   const live = PROVIDERS.filter(p => p.models.length), soon = PROVIDERS.filter(p => !p.models.length).map(p => p.name).join(", ");
   return (
     <>
@@ -143,6 +144,11 @@ export function SettingsScreen({ onMenu, onKeyChange }: { onMenu: () => void; on
             <div className="seg" role="radiogroup" aria-label="Visuals" style={{ marginTop: 12 }}>
               {(["rich", "simple"] as Visuals[]).map(m => <button key={m} role="radio" aria-checked={vis === m} onClick={() => { setVis(m); setVisuals(m); }}>{m === "rich" ? "Rich" : "Simple"}</button>)}</div>
             <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>Rich lets the AI draw charts, diagrams, step-by-step explainers and calculators inside its answers. Simple keeps answers to text unless you ask for a visual. Applies to new chats.</p>
+          </section>
+          <section className="panel">
+            <div className="row" style={{ justifyContent: "space-between", padding: 0 }}><h2 className="eyebrow">Citation numbers</h2>
+              <button className="toggle" role="switch" aria-checked={cites === "show"} aria-label="Show citation numbers in answers" onClick={() => setCites(cites === "show" ? "hide" : "show")} /></div>
+            <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>Show the small numbers after sentences that came from a web source. Turn them off for a cleaner look. The Sources button under each answer still lists everything it used.</p>
           </section>
           <section className="panel">
             <h2 className="eyebrow">Custom instructions</h2>
