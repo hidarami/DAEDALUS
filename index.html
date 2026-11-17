@@ -4,7 +4,19 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#F0EEE6" />
-<title>Workspace</title>
+<title>DAEDALUS</title>
+<script>
+/* Set the colour mode before anything paints, so dark mode never flashes the ivory background. */
+try {
+  var mode = localStorage.getItem("ws.colorMode") || "light";
+  var dark = mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  var scale = localStorage.getItem("ws.fontScale");
+  if (scale === "sm" || scale === "md" || scale === "lg") document.documentElement.dataset.scale = scale;
+  var answerFont = localStorage.getItem("ws.answerFont");
+  if (answerFont === "serif" || answerFont === "sans") document.documentElement.dataset.answerFont = answerFont;
+} catch (e) { /* storage unavailable: defaults apply */ }
+</script>
 </head>
 <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
 </html>

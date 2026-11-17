@@ -14,7 +14,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Message } from "../components/Message";
 
 interface Props {
-  model: ModelDef; thinking: Thinking; temporary: boolean; hasKey: boolean;
+  model: ModelDef; thinking: Thinking; temporary: boolean; hasKey: boolean; name?: string;
   msgs: Msg[]; busy: boolean; focusMsg?: string | null; onFocused?: () => void; send: (t: string, docs?: DocRef[], imgs?: string[]) => void; continueGen: () => void; projectName?: string; stop: () => void; regenerate: () => void; edit: (id: string, t: string) => void; togglePin: (id: string) => void;
   onMenu: () => void; onModel: () => void; onKeys: () => void;
   search: boolean; onSearch: (v: boolean) => void; searchReady: boolean; undoMemory: (msgId: string, actId: string) => void;
@@ -70,7 +70,7 @@ export function ChatScreen(p: Props) {
       <main className="scroll">
         {empty ? (
           <div className="empty">
-            <h1 className="h1">{p.temporary ? "Temporary chat" : "What are we studying today?"}</h1>
+            <h1 className="h1">{p.temporary ? "Temporary chat" : p.name ? `What are we studying today, ${p.name}?` : "What are we studying today?"}</h1>
             <p className="serif muted">{p.temporary ? "Nothing here is saved to history or memory, and the chat disappears when you leave it." : "Ask a question or start from an idea."}</p>
             {!p.hasKey && (
               <div className="notice" role="status">

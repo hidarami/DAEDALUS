@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Pin, Share2, Pencil, FolderPlus, House, FolderKanban, Trash2, Check, ArrowRightLeft } from "lucide-react";
-import { db, deleteChat, loadChat, uid, type Chat } from "../data/db";
+import { db, deleteChat, loadChat, type Chat } from "../data/db";
 import { renameChat, setChatFolder, setChatProject, shareChat, toggleHome, togglePin } from "../chat/ops";
 import type { Msg } from "../providers/chat";
+import { Dialog } from "./Dialog";
+import { FolderDialog } from "./FolderDialog";
 
 export type Step = "menu" | "rename" | "folder" | "project" | "delete";
 interface Ctx { goStep: (s: Step) => void; toast: (m: string) => void; close: () => void }
@@ -45,31 +47,41 @@ export function ChatDropdown({ chat, temp, msgs, title, onClose, onStep, onToast
 export function ChatDialog({ chat, start = "menu", onClose, onDeleted, onMoved, onToast }: { chat: Chat; start?: Step; onClose: () => void; onDeleted: (id: string) => void; onMoved: (id: string) => void; onToast: (m: string) => void }) {
   const live = useLiveQuery(() => db.chats.get(chat.id), [chat.id]) ?? chat;
   const folders = useLiveQuery(() => db.folders.orderBy("createdAt").toArray(), []) ?? [], projects = useLiveQuery(() => db.projects.toArray(), []) ?? [];
-  const [step, setStep] = useState<Step>(start), [title, setTitle] = useState(chat.title), [newFolder, setNewFolder] = useState("");
+  const [step, setStep] = useState<Step>(start), [titleOk, setTitleOk] = useState(!!chat.title.trim()), [newFolder, setNewFolder] = useState(false);
+  const titleRef = useRef<HTMLInputElement>(null);
   const close = () => onClose();
   const heading: Record<Step, string> = { menu: live.title, rename: "Rename chat", folder: "Add to folder", project: "Add to project", delete: "Delete this chat?" };
   const Row = ({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) => <button className="dlg-opt" role="radio" aria-checked={on} onClick={onClick}><span className="grow">{label}</span>{on && <Check size={18} aria-hidden />}</button>;
+  // The title field stays uncontrolled and is saved only on Save or Enter, so typing can't be garbled by re-renders.
+  const saveTitle = async () => {
+    const name = (titleRef.current?.value ?? "").replace(/\s+/g, " ").trim();
+    if (!name) return;
+    await renameChat(live.id, name);
+    close();
+  };
   return (
     <>
-      <div className="scrim" style={{ zIndex: 40 }} onClick={close} />
-      <div className="dialog-wrap"><section className="dialog" role="dialog" aria-modal="true" aria-label={heading[step]}>
-        <h2 className="dlg-title ellip">{heading[step]}</h2>
+      <Dialog title={heading[step]} onClose={close}>
         {step === "menu" && <div className="dlg-list">{chatOptions(live, { goStep: setStep, toast: onToast, close }).map(o => <button key={o.label} className={`dlg-opt ${o.danger ? "danger" : ""}`} onClick={() => void o.run()}>{o.icon}<span className="grow">{o.label}</span></button>)}</div>}
         {step === "rename" && <>
-          <div className="search" style={{ height: 46 }}><input autoFocus value={title} aria-label="Chat title" onChange={e => setTitle(e.target.value)} onKeyDown={e => e.key === "Enter" && title.trim() && renameChat(live.id, title).then(close)} /></div>
-          <div className="dlg-actions"><button className="btn" onClick={close}>Cancel</button><button className="btn primary" disabled={!title.trim()} onClick={() => renameChat(live.id, title).then(close)}>Save</button></div></>}
+          <div className="search" style={{ height: 46 }}><input ref={titleRef} autoFocus defaultValue={live.title} aria-label="Chat title" onChange={e => setTitleOk(!!e.target.value.trim())} onKeyDown={e => { if (e.key === "Enter") void saveTitle(); }} /></div>
+          <div className="dlg-actions"><button className="btn" onClick={close}>Cancel</button><button className="btn primary" disabled={!titleOk} onClick={() => void saveTitle()}>Save</button></div></>}
         {step === "folder" && <div className="dlg-list" role="radiogroup" aria-label="Folders">
           <Row on={!live.folderId} label="No folder" onClick={async () => { await setChatFolder(live.id, undefined); close(); }} />
           {folders.map(f => <Row key={f.id} on={live.folderId === f.id} label={f.name} onClick={async () => { await setChatFolder(live.id, f.id); onToast(`Added to ${f.name}`); close(); }} />)}
-          <div className="search" style={{ height: 44, marginTop: 8 }}><input value={newFolder} placeholder="New folder" aria-label="New folder name" onChange={e => setNewFolder(e.target.value)}
-            onKeyDown={async e => { if (e.key === "Enter" && newFolder.trim()) { const id = uid(); await db.folders.add({ id, name: newFolder.trim(), createdAt: Date.now() }); await setChatFolder(live.id, id); onToast(`Added to ${newFolder.trim()}`); close(); } }} /></div></div>}
+          <button className="dlg-opt" onClick={() => setNewFolder(true)}><FolderPlus size={18} strokeWidth={1.5} aria-hidden /><span className="grow">New folder…</span></button>
+        </div>}
         {step === "project" && <div className="dlg-list" role="radiogroup" aria-label="Projects">
           {projects.length === 0 && <p className="muted" style={{ fontSize: 13, padding: "4px 2px" }}>No projects yet. Create one from Projects in the menu.</p>}
           {projects.length > 0 && <Row on={!live.projectId} label="No project" onClick={async () => { await setChatProject(live.id, undefined); onMoved(live.id); close(); }} />}
           {projects.map(p => <Row key={p.id} on={live.projectId === p.id} label={p.name} onClick={async () => { await setChatProject(live.id, p.id); onMoved(live.id); onToast(`Added to ${p.name}`); close(); }} />)}</div>}
-        {step === "delete" && <><p className="muted" style={{ fontSize: 14 }}>This chat and its photos will be removed from this device. This can't be undone.</p>
-          <div className="dlg-actions"><button className="btn" onClick={close}>Cancel</button><button className="btn" style={{ background: "var(--danger)", color: "var(--on-accent)", borderColor: "var(--danger)" }} onClick={async () => { await deleteChat(live.id); onDeleted(live.id); close(); }}>Delete</button></div></>}
-      </section></div>
+        {step === "delete" && <>
+          <p className="dlg-hint">This chat and its photos will be removed from this device. This can't be undone.</p>
+          <div className="dlg-actions"><button className="btn" onClick={close}>Cancel</button>
+            <button className="btn danger" onClick={async () => { await deleteChat(live.id); onDeleted(live.id); close(); }}>Delete</button></div></>}
+      </Dialog>
+      {newFolder && <FolderDialog layer siblings={folders} onClose={() => setNewFolder(false)}
+        onCreated={async (id) => { await setChatFolder(live.id, id); onToast("Added to folder"); close(); }} />}
     </>
   );
 }

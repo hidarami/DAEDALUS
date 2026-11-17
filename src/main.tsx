@@ -5,5 +5,7 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 import App from "./App";
 import { resetStuck } from "./docs/ocr";
+import { watchAppearance } from "./settings/apply";
+watchAppearance();
 void resetStuck();
 createRoot(document.getElementById("root")!).render(<App />);

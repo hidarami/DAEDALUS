@@ -59,6 +59,20 @@ export async function deleteDoc(id: string) {
   });
 }
 
+/* folders: named groups of chats. Chats stay when their folder goes. */
+export async function createFolder(name: string): Promise<Folder> {
+  const f: Folder = { id: uid(), name: name.trim(), createdAt: Date.now() };
+  await db.folders.add(f);
+  return f;
+}
+export const renameFolder = (id: string, name: string) => db.folders.update(id, { name: name.trim() });
+export async function deleteFolder(id: string) {
+  await db.transaction("rw", db.folders, db.chats, async () => {
+    await db.chats.where("folderId").equals(id).modify({ folderId: undefined });
+    await db.folders.delete(id);
+  });
+}
+
 /* artifacts: AI-made documents, flashcards, quizzes, diagrams and apps, with full version history */
 export interface Version { id: string; ts: number; note: string; content: string }
 export interface Artifact { id: string; kind: import("../artifacts/types").Kind; title: string; versions: Version[]; partial?: boolean; chatId?: string; createdAt: number; updatedAt: number }

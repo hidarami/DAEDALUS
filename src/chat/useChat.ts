@@ -14,6 +14,8 @@ import { projectContext } from "../projects/store";
 import { db, uid, persistChat, loadChat, getChat } from "../data/db";
 import { hashOf } from "../cache/hash";
 import { getResponse, putResponse, respCacheOn } from "../cache/response";
+import { profileLine } from "../settings/prefs";
+import { notify } from "../settings/notify";
 
 const CONTINUE = "Continue exactly where you stopped. Do not repeat anything or start over. If you were inside a <visual> or <artifact> block, keep writing its content and close it properly; do not open it again.";
 const MAX_HISTORY_IMAGES = 6;
@@ -32,7 +34,7 @@ export function useChat(model: ModelDef, thinking: Thinking, temporary: boolean,
 
   async function systemPrompt(useMem: boolean) {
     if (sysRef.current !== null) return sysRef.current;
-    const parts = [temporary ? "" : blockInstructions(getVisuals() === "rich"), DOC_RULES, !temporary && projRef.current ? await projectContext(projRef.current) : "", useMem ? await memoryPrompt() : "", getInstructions()];
+    const parts = [temporary ? "" : profileLine(), temporary ? "" : blockInstructions(getVisuals() === "rich"), DOC_RULES, !temporary && projRef.current ? await projectContext(projRef.current) : "", useMem ? await memoryPrompt() : "", getInstructions()];
     return (sysRef.current = parts.filter(Boolean).join("\n\n"));
   }
 
@@ -42,7 +44,7 @@ export function useChat(model: ModelDef, thinking: Thinking, temporary: boolean,
     await db.chats.update(id, { title: u.text.replace(/\s+/g, " ").slice(0, 40) }); // instant fallback
     try {
       const t = await generateTitle(model, getKey(model.provider), u.text, a.text);
-      addUsage({ inTok: t.inTok, outTok: t.outTok, cost: estimateCost(model, t.inTok, t.outTok) }); onUsage();
+      addUsage({ inTok: t.inTok, outTok: t.outTok, cost: estimateCost(model, t.inTok, t.outTok) }, model.id); onUsage();
       if (t.title) await db.chats.update(id, { title: t.title });
     } catch { /* keep fallback title */ }
   }
@@ -74,6 +76,7 @@ export function useChat(model: ModelDef, thinking: Thinking, temporary: boolean,
     }
     const patch = (p: Partial<Msg>) => set(cur => cur.map(m => (m.id === id ? { ...m, ...p } : m)));
     if (o.appendTo) patch({ error: undefined, finish: undefined });
+    let done = false;
     try {
       if (history.some(m => m.imgs?.length) && !model.vision) throw Object.assign(new Error(`${model.name} can't see images. Switch to a model that can, then retry.`), { statusCode: 0 });
       const sources: Source[] = [], acts: Activity[] = [], useMem = !temporary && memoryOn(), searchKey = search ? getKey("tavily") : "";
@@ -94,9 +97,10 @@ export function useChat(model: ModelDef, thinking: Thinking, temporary: boolean,
         onText: text => patch({ text: base + (base && !/\s$/.test(base) && !/^\s/.test(text) ? "" : "") + text }) });
       const prev = o.appendTo ? ref.current.find(m => m.id === id)?.usage : undefined;
       const cost = estimateCost(model, r.inTok, r.outTok, r.cached);
-      addUsage({ inTok: r.inTok, outTok: r.outTok, cost, cached: r.cached }); onUsage();
+      addUsage({ inTok: r.inTok, outTok: r.outTok, cost, cached: r.cached }, model.id); onUsage();
       patch({ finish: r.finish, usage: { inTok: (prev?.inTok ?? 0) + r.inTok, outTok: (prev?.outTok ?? 0) + r.outTok, cost: (prev?.cost ?? 0) + cost, cached: (prev?.cached ?? 0) + r.cached }, cached: undefined });
       if (cacheable && r.finish === "stop" && !acts.length && r.text) await putResponse({ key, text: r.text, usage: { inTok: r.inTok, outTok: r.outTok, cost }, model: model.name, created: Date.now() });
+      done = true;
     } catch (e) {
       const text = ref.current.find(m => m.id === id)?.text ?? "";
       if (ac.signal.aborted) { if (text) patch({ finish: "stopped" }); else set(cur => cur.filter(m => m.id !== id)); }
@@ -107,6 +111,7 @@ export function useChat(model: ModelDef, thinking: Thinking, temporary: boolean,
       await save();
       if (!temporary && idRef.current) await saveArtifacts(id, ref.current.find(m => m.id === id)?.text ?? "", idRef.current);
       if (first && !temporary && idRef.current) void autoTitle(idRef.current);
+      if (done) notify("Answer ready", (ref.current.find(m => m.role === "user")?.text ?? "").slice(0, 90), "notifyAnswer");
     }
   }
 
