@@ -12,7 +12,7 @@ export function Flashcards({ content }: { content: string }) {
       <button className="btn" onClick={() => restart(all)}>Start over</button></div>);
   return (
     <div className="study">
-      <p className="muted" style={{ fontSize: 13 }}>Card {i + 1} of {deck.length}</p>
+      <div className="study-progress"><span className="muted">Card {i + 1} of {deck.length}</span><div className="meter study-meter"><i style={{ width: `${deck.length ? (i / deck.length) * 100 : 0}%` }} /></div></div>
       <button className="flash" onClick={() => setFlip(f => !f)} aria-label={flip ? "Answer. Tap to see the question" : "Question. Tap to see the answer"}>
         <span className="eyebrow">{flip ? "Answer" : "Question"}</span><span className="serif flash-text">{flip ? deck[i].a : deck[i].q}</span>
       </button>
@@ -33,7 +33,7 @@ export function Quiz({ content }: { content: string }) {
   const q = qs[i];
   return (
     <div className="study">
-      <p className="muted" style={{ fontSize: 13 }}>Question {i + 1} of {qs.length}</p>
+      <div className="study-progress"><span className="muted">Question {i + 1} of {qs.length}</span><div className="meter study-meter"><i style={{ width: `${qs.length ? (i / qs.length) * 100 : 0}%` }} /></div></div>
       <h2 className="h2" style={{ fontSize: 20 }}>{q.q}</h2>
       <div role="radiogroup" aria-label="Answers">
         {q.options.map((o, k) => {

@@ -42,10 +42,10 @@ export function DeckView({ content }: { content: string }) {
 export function DashboardView({ content, compact }: { content: string; compact?: boolean }) {
   const d = useMemo(() => parseDashboard(content)!, [content]);
   return (
-    <div className="dash">
+    <div className={"dash" + (compact ? " compact" : "")}>
       {d.title && !compact && <h2 className="h2">{d.title}</h2>}
       {d.kpis.length > 0 && <div className="kpis">{d.kpis.map((k, i) => <div key={i} className="kpi"><span className="eyebrow">{k.label}</span><span className="kpi-v">{k.value}</span>{k.note && <small className="muted">{k.note}</small>}</div>)}</div>}
-      {d.charts.map((c, i) => <section key={i} className={compact ? "" : "panel"}>{c.title && <h3 className="chart-title">{c.title}</h3>}<ChartCanvas spec={c} /></section>)}
+      {d.charts.length > 0 && <div className="dash-charts">{d.charts.map((c, i) => <section key={i} className={compact ? "chart-card" : "panel chart-card"}>{c.title && <h3 className="chart-title">{c.title}</h3>}<ChartCanvas spec={c} /></section>)}</div>}
     </div>
   );
 }

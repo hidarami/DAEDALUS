@@ -5,6 +5,7 @@ import { hashOf } from "../src/cache/hash";
 import { getResponse, putResponse, cacheSizes } from "../src/cache/response";
 import { readStats } from "../src/cache/stats";
 import { db } from "../src/data/db";
+import { compactSplit, estimateTokens, shouldCompact } from "../src/chat/compaction";
 const store: Record<string, string> = {}; (globalThis as any).localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; }, removeItem: (k: string) => { delete store[k]; } };
 const ok = (c: boolean, m: string) => { console.log(c ? "PASS" : "FAIL", m); if (!c) process.exitCode = 1; };
 const grok = PROVIDERS.find(p => p.id === "xai")!.models[0];
@@ -24,3 +25,14 @@ await db.respcache.clear(); await putResponse({ key: "big1", text: "x".repeat(1_
 await putResponse({ key: "big2", text: "y".repeat(1_200_000), usage: { inTok: 1, outTok: 1, cost: 0 }, model: "m", created: Date.now() }); await getResponse("big1");
 await putResponse({ key: "big3", text: "z".repeat(1_200_000), usage: { inTok: 1, outTok: 1, cost: 0 }, model: "m", created: Date.now() });
 const keys = (await db.respcache.toArray()).map(x => x.key).sort(); ok(keys.includes("big1") && keys.includes("big3") && !keys.includes("big2"), `size cap evicts the least recently used (kept ${keys})`);
+
+/* Context compaction: the tail stays verbatim, pinned messages are never summarized away. */
+const mk = (i: number, pinned = false) => ({ id: `m${i}`, role: (i % 2 ? "assistant" : "user") as "assistant" | "user", text: "x".repeat(8000), ts: 0, pinned });
+const history = Array.from({ length: 20 }, (_, i) => mk(i));
+ok(shouldCompact(history) && estimateTokens(history) > 30_000, `long chat is over the compaction pressure (${estimateTokens(history)} tokens)`);
+const split = compactSplit(history);
+ok(split > 0 && split < history.length && history.length - split <= 12, `compaction keeps a ${history.length - split}-message tail`);
+const withPinned = history.map((m, i) => i === 2 ? { ...m, pinned: true } : m);
+ok(compactSplit(withPinned) <= 2, "a pinned early message pulls the tail back so it is kept verbatim");
+ok(!shouldCompact(history.slice(0, 8)), "a short chat is not compacted");
+

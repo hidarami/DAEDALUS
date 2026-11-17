@@ -2,7 +2,7 @@ import { useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Copy, Check, RefreshCw, Pin, Pencil, ChevronRight, FileText, Globe, Brain } from "lucide-react";
+import { Copy, Check, RefreshCw, Pin, Pencil, ChevronRight, FileText, Globe } from "lucide-react";
 import type { Msg } from "../providers/chat";
 import { fmtCost, fmtTok } from "../providers/usage";
 import { useObjectUrl } from "../docs/useObjectUrl";
@@ -14,6 +14,7 @@ import { VisualBlock } from "../artifacts/views/Inline";
 import { SourcesSheet } from "./SourcesSheet";
 import { useLongPress } from "./useLongPress";
 import { usePref } from "../providers/usePref";
+import { Disclosure } from "./Disclosure";
 
 function Thumb({ id }: { id: string }) {
   const row = useLiveQuery(() => db.images.get(id), [id]), url = useObjectUrl(row?.blob);
@@ -69,6 +70,9 @@ export function Message(props: Props) {
   if (m.role === "user") return <UserMessage m={m} busy={busy} onPin={onPin} onEdit={onEdit} />;
   const copy = async () => { try { await navigator.clipboard.writeText(toPlainText(textOnly(m.text))); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked */ } };
   const streaming = busy && last, nSrc = m.sources?.length ?? 0, valid = (d: string) => Number(d) >= 1 && Number(d) <= nSrc;
+  const searches = m.activity?.filter(a => a.kind === "search") ?? [], memories = m.activity?.filter(a => a.kind === "memory") ?? [];
+  const searching = searches.some(s => s.status === "running"), searchFailed = searches.some(s => s.status === "error");
+  const searchLabel = searching ? "Searching the web…" : searchFailed ? "Search failed" : `Searched the web${nSrc ? ` · ${nSrc} source${nSrc === 1 ? "" : "s"}` : ""}`;
   // Numbers in the text: shown as tappable chips, or removed entirely when the reader prefers a cleaner look.
   const withCites = (t: string) => !nSrc ? t : cites === "show" ? t.replace(/\[(\d{1,2})\](?!\()/g, (x, d) => (valid(d) ? `[${d}](#cite-${d})` : x)) : t.replace(/\s*\[(\d{1,2})\](?!\()/g, (x, d) => (valid(d) ? "" : x));
   const link = ({ href, children }: { href?: string; children?: React.ReactNode }) => href?.startsWith("#cite-")
@@ -76,12 +80,25 @@ export function Message(props: Props) {
     : <a href={href} target="_blank" rel="noreferrer">{children}</a>;
   return (
     <article className="msg-ai" aria-busy={streaming} data-mid={m.id}>
-      {m.activity?.map(a => (
+      {m.reasoning && (
+        <Disclosure label={streaming ? "Thinking…" : "Thought process"} hint={streaming ? undefined : "tap to read"} className="thinking-block">
+          <p className="reasoning">{m.reasoning}</p>
+        </Disclosure>
+      )}
+      {searches.length > 0 && (
+        <Disclosure label={searchLabel} hint={searches.length > 1 ? `${searches.length} queries` : undefined}>
+          <ul className="search-list">{searches.map(a => (
+            <li key={a.id}>
+              <span className="grow q">{a.text}</span>
+              <span className="st">{a.status === "running" ? "searching…" : a.status === "error" ? "failed" : a.cached ? "saved result" : `${a.n ?? 0} sources`}</span>
+            </li>))}
+          </ul>
+        </Disclosure>
+      )}
+      {memories.map(a => (
         <p key={a.id} className={`activity ${a.status}`} role="status">
-          {a.kind === "search" ? <Globe size={14} strokeWidth={1.5} aria-hidden /> : <Brain size={14} strokeWidth={1.5} aria-hidden />}
-          <span>{a.kind === "search" ? (a.status === "running" ? `Searching the web for “${a.text}”…` : a.status === "error" ? `Search failed: ${a.text}` : `Searched the web: “${a.text}” · ${a.n} ${a.n === 1 ? "source" : "sources"}${a.cached ? " · saved result" : ""}`)
-            : a.undone ? "Removed from memory" : `Saved to memory: “${a.text}”`}</span>
-          {a.kind === "memory" && !a.undone && !busy && <button onClick={() => onUndoMemory(a.id)}>Undo</button>}
+          <span>{a.undone ? "Removed from memory" : `Remembered: “${a.text}”`}</span>
+          {!a.undone && !busy && <button onClick={() => onUndoMemory(a.id)}>Undo</button>}
         </p>))}
       {m.text ? splitArtifacts(m.text).map((g, k) => g.t === "text"
           ? (g.text.trim() && <div key={k} className="md serif"><Markdown remarkPlugins={[remarkGfm]} components={{ a: link }}>{withCites(g.text)}</Markdown></div>)

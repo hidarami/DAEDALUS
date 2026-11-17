@@ -16,8 +16,10 @@ export const PREFS = {
   notifyAnswer: { key: "ws.notify.answer", fallback: "0" },
   notifyOcr: { key: "ws.notify.ocr", fallback: "0" },
   notifyBudget: { key: "ws.notify.budget", fallback: "1" },
+  memoryAuto: { key: "ws.memory.auto", fallback: "1" },
   shareFormat: { key: "ws.share.format", fallback: "md" },
   shareSources: { key: "ws.share.sources", fallback: "1" },
+  tavilyExhausted: { key: "ws.tavily.exhausted", fallback: "" },
 } as const;
 
 export type PrefName = keyof typeof PREFS;

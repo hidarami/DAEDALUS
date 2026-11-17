@@ -56,7 +56,7 @@ export function parseQuiz(content: string): Question[] | null {
   return qs.length ? qs : null;
 }
 /* ---------- charts, spreadsheets, presentations ---------- */
-export type ChartType = "bar" | "line" | "pie" | "doughnut";
+export type ChartType = "bar" | "line" | "area" | "radar" | "pie" | "doughnut";
 export interface ChartSpec { type: ChartType; title: string; labels: string[]; series: { name: string; values: (number | null)[] }[]; unit?: string }
 export type Basis = "source" | "estimate" | "sample";
 const basisOf = (v: unknown): Basis | undefined => (v === "source" || v === "estimate" || v === "sample" ? v : undefined);
@@ -72,7 +72,7 @@ export interface Deck { slides: Slide[] }
 
 const num = (v: unknown): number | null | undefined => v === null ? null : typeof v === "number" && isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && isFinite(Number(v)) ? Number(v) : undefined;
 const strs = (v: unknown) => (Array.isArray(v) ? v.map(x => String(x ?? "").trim()).filter(Boolean) : []);
-const CHART_TYPES = ["bar", "line", "pie", "doughnut"];
+const CHART_TYPES = ["bar", "line", "area", "radar", "pie", "doughnut"];
 export function parseChartSpec(x: unknown): ChartSpec | null {
   const o = x as Record<string, unknown> | null; if (!o || typeof o !== "object") return null;
   const labels = Array.isArray(o.labels) ? o.labels.map(l => String(l ?? "")) : [];

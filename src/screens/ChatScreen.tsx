@@ -12,9 +12,12 @@ import { blobHash } from "../cache/hash";
 import { useObjectUrl } from "../docs/useObjectUrl";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Message } from "../components/Message";
+import { Disclosure } from "../components/Disclosure";
+import { usePref } from "../providers/usePref";
+import { searchKeyInfo } from "../search/key";
 
 interface Props {
-  model: ModelDef; thinking: Thinking; temporary: boolean; hasKey: boolean; name?: string;
+  model: ModelDef; thinking: Thinking; temporary: boolean; hasKey: boolean; name?: string; compacting?: boolean;
   msgs: Msg[]; busy: boolean; focusMsg?: string | null; onFocused?: () => void; send: (t: string, docs?: DocRef[], imgs?: string[]) => void; continueGen: () => void; projectName?: string; stop: () => void; regenerate: () => void; edit: (id: string, t: string) => void; togglePin: (id: string) => void;
   onMenu: () => void; onModel: () => void; onKeys: () => void;
   search: boolean; onSearch: (v: boolean) => void; searchReady: boolean; undoMemory: (msgId: string, actId: string) => void;
@@ -35,6 +38,7 @@ export function ChatScreen(p: Props) {
   const [att, setAtt] = useState<DocRef[]>([]); const [picker, setPicker] = useState(false), [sheet, setSheet] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]), unsent = useRef<string[]>([]), [photoErr, setPhotoErr] = useState("");
   const lib = useRef<HTMLInputElement>(null), cam = useRef<HTMLInputElement>(null);
+  const [exhausted] = usePref("ws.tavily.exhausted", "");
   unsent.current = photos;
   useEffect(() => () => { void db.images.bulkDelete(unsent.current); }, []);  // photos picked but never sent don't pile up
   const addPhotos = async (files: FileList | null) => {
@@ -85,6 +89,8 @@ export function ChatScreen(p: Props) {
           </div>
         ) : (
           <div className="msgs">
+            {p.chatRow?.summary && <Disclosure label="Earlier turns summarized" hint="to save cost · tap to read"><p className="reasoning">{p.chatRow.summary}</p></Disclosure>}
+            {p.compacting && <p className="muted" role="status" style={{ fontSize: 13 }}>Summarizing earlier turns…</p>}
             {p.msgs.map(m => <Message key={m.id} m={m} last={m === p.msgs[p.msgs.length - 1]} busy={p.busy}
               onRegenerate={p.regenerate} onPin={() => p.togglePin(m.id)} onEdit={t => p.edit(m.id, t)} onOpenArtifact={p.onOpenArtifact} temporary={p.temporary} onUndoMemory={a => p.undoMemory(m.id, a)} onContinue={p.continueGen} onKeys={p.onKeys} />)}
             <div ref={end} />
@@ -92,6 +98,7 @@ export function ChatScreen(p: Props) {
         )}
       </main>
       {p.search && !p.searchReady && <p className="muted" role="status" style={{ fontSize: 13, margin: "0 16px 8px" }}>Web search needs a Tavily key. <button style={{ color: "var(--accent)", textDecoration: "underline" }} onClick={p.onKeys}>Add it in Settings</button></p>}
+      {p.search && p.searchReady && exhausted === "1" && searchKeyInfo().source === "shared" && <p className="muted" role="status" style={{ fontSize: 13, margin: "0 16px 8px" }}>The shared search credits are used up. <button style={{ color: "var(--accent)", textDecoration: "underline" }} onClick={p.onKeys}>Add your own Tavily key</button> to keep searching.</p>}
       <form className="composer" onSubmit={e => { e.preventDefault(); submit(); }}>
         {photos.length > 0 && <div className="att-chips">{photos.map(id => <PhotoChip key={id} id={id} onRemove={() => { setPhotos(x => x.filter(y => y !== id)); void db.images.delete(id); }} />)}</div>}
         {(noVision || photoErr) && <p role="alert" style={{ color: "var(--danger)", fontSize: 12, padding: "0 4px 6px" }}>{noVision ? `${p.model.name} can't see photos. Switch to a model that can, or remove them.` : photoErr}</p>}

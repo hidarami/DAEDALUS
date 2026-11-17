@@ -20,6 +20,7 @@ import { db, uid, deleteDoc } from "./data/db";
 import type { DocRef } from "./providers/chat";
 import { PROVIDERS, allModels, firstUsableModel, type ModelDef, type Thinking } from "./providers/registry";
 import { getFlag, getPref, displayName } from "./settings/prefs";
+import { searchKeyInfo } from "./search/key";
 
 type DocRoute = { screen: "batch" | "reader"; docId: string; back?: { projectId: string } };
 
@@ -77,7 +78,7 @@ export default function App() {
 
   let body;
   if (view === "chat") body = <ChatScreen title={title} name={temporary ? "" : displayName()} chatRow={chatRow} onGhost={() => { if (!chat.msgs.length) setTemporary(!temporary); }} onAdopt={async () => { await chat.adopt(); setTemporary(false); flash("Moved to your chats"); }}
-    onDiscard={() => { chat.reset(); setTemporary(false); }} onToast={flash} onDeleted={id => { if (id === chat.chatId) chat.reset(); }} onMoved={id => { if (id === chat.chatId) void chat.open(id); }} onOpenChat={id => openChat(id)} projectName={project?.name} focusMsg={focus} onFocused={() => setFocus(null)} search={search} onSearch={setSearch} searchReady={!!getKey("tavily") && keyTick >= 0}
+    onDiscard={() => { chat.reset(); setTemporary(false); }} onToast={flash} onDeleted={id => { if (id === chat.chatId) chat.reset(); }} onMoved={id => { if (id === chat.chatId) void chat.open(id); }} onOpenChat={id => openChat(id)} projectName={project?.name} focusMsg={focus} onFocused={() => setFocus(null)} search={search} onSearch={setSearch} searchReady={!!searchKeyInfo().key && keyTick >= 0}
     seed={seed} onSeedUsed={() => setSeed(null)} onOpenArtifact={id => openArtifact(id, "chat")} model={model} thinking={thinking} temporary={temporary} hasKey={hasKey} {...chat} onMenu={openMenu} onModel={() => setSheet(true)} onKeys={toKeys} />;
   else if (view === "settings") body = <SettingsScreen onMenu={openMenu} onDataWiped={wipe} onKeyChange={(pid: string) => { setKeyTick(t => t + 1); if (!getKey(model.provider) && getKey(pid)) { const m = PROVIDERS.find(x => x.id === pid)?.models[0]; if (m) pickModel(m); } }} />;
   else if (view === "library") {

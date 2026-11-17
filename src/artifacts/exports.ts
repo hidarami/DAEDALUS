@@ -14,7 +14,7 @@ export function formatsFor(kind: Kind, title: string, content: string): Format[]
   if (validate(kind, content)) return []; // unusable content can't be exported
   const base = safeName(title), f = (label: string, name: string, make: () => Promise<Blob> | Blob): Format => ({ label, make: async () => [name, await make()] });
   switch (kind) {
-    case "document": return [f("Word document (.docx)", `${base}.docx`, () => markdownToDocx(content)), f("Markdown (.md)", `${base}.md`, () => b(content))];
+    case "document": return [f("Word document (.docx)", `${base}.docx`, () => markdownToDocx(content, title)), f("Markdown (.md)", `${base}.md`, () => b(content))];
     case "flashcards": return [f("CSV for Anki or Quizlet (.csv)", `${base}.csv`, () => b(cardsCsv(parseCards(content) ?? []), "text/csv")), f("Markdown (.md)", `${base}.md`, () => b(cardsMarkdown(title, parseCards(content) ?? [])))];
     case "quiz": return [f("Printable with answer key (.md)", `${base}.md`, () => b(quizMarkdown(title, parseQuiz(content) ?? []))), f("JSON (.json)", `${base}.json`, () => b(content, "application/json"))];
     case "diagram": return [f("SVG image (.svg)", `${base}.svg`, async () => b(await mermaidSvg(content), "image/svg+xml")), f("Mermaid source (.mmd)", `${base}.mmd`, () => b(content))];

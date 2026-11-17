@@ -11,6 +11,7 @@ export function CapabilitiesPage({ onBack, onMenu }: { onBack: () => void; onMen
   const [vis, setVis] = useState<Visuals>(getVisuals);
   const [cites, setCites] = usePref("ws.cites", "show");
   const [searchDefault, setSearchDefault] = useFlag("searchDefault");
+  const [autoMem, setAutoMem] = useFlag("memoryAuto");
   const [mem, setMem] = usePref("ws.memory", "1");
   const memoryEnabled = mem !== "0";
   const items = useLiveQuery(() => db.memories.orderBy("updatedAt").reverse().toArray(), []) ?? [];
@@ -34,8 +35,9 @@ export function CapabilitiesPage({ onBack, onMenu }: { onBack: () => void; onMen
         <TextRow title="Instructions" defaultValue={getInstructions()} placeholder="e.g. Explain simply. Transcribe word for word when I ask." multiline onSave={v => setInstructions(v)} />
       </Group>
 
-      <Group title="Memory" note="Short facts the AI can use in every new chat. It saves one when you share something lasting or ask it to remember. Temporary chats never use or change memory.">
+      <Group title="Memory" note="Memory keeps durable things it can reuse in later chats — what you study, projects, definitions, preferences — not your personal details or one-off questions. Temporary chats never use or change it.">
         <ToggleRow title="Use memory" checked={memoryEnabled} onChange={setMemory} />
+        <ToggleRow title="Learn from conversations" hint="Notice and save durable facts automatically. Costs one small extra request per answer." checked={autoMem} onChange={setAutoMem} disabled={!memoryEnabled} />
         {memoryEnabled && items.length === 0 && <div className="settings-row"><span className="muted">Nothing saved yet.</span></div>}
         {memoryEnabled && items.map(m => (
           <div key={m.id} className="mem" style={{ paddingLeft: 16, paddingRight: 16 }}>

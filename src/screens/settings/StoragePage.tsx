@@ -25,7 +25,7 @@ export function StoragePage({ onBack, onMenu }: { onBack: () => void; onMenu: ()
   }, [tick]);
   return (
     <SettingsPage title="Storage & caching" onBack={onBack} onMenu={onMenu}>
-      <Group title="Saved answers" note="An identical request (same model, same chat so far) gets its saved answer instantly, at no cost. Regenerate always asks again. Saved answers expire after 14 days.">
+      <Group title="Saved answers" note="An identical request (same model, same chat so far) gets its saved answer instantly, at no cost. Regenerate always asks again. Saved answers expire after 14 days. Long chats are condensed automatically above about 30k tokens of history, so the prompt stays affordable.">
         <ToggleRow title="Reuse saved answers" checked={on} onChange={v => { setOn(v); setRespCacheOn(v); }} />
         <StatRow label="Saved answers" value={`${sizes.answers} · ${bytes(sizes.bytes)}`} />
         <StatRow label="Saved searches" value={`${sizes.searches} · reused ${st.searchHits}×`} />

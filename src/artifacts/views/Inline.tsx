@@ -1,28 +1,34 @@
 import { useMemo, useState } from "react";
-import { db } from "../../data/db";
-import { isKind, parseCalc, parseDashboard, parseSteps, validate, VISUAL_KINDS, KIND_LABEL, type Basis, type Kind } from "../types";
+import { ChevronDown } from "lucide-react";
+import { isKind, parseCalc, parseDashboard, parseSteps, validate, VISUAL_KINDS, KIND_LABEL, type Kind } from "../types";
 import { makeCalc, fmtOut } from "../calc";
-import { chartPng } from "../charts";
-import { saveFile, safeName } from "../export";
 import { promoteVisual } from "../store";
-import { Diagram, mermaidSvg } from "./Diagram";
+import { Diagram } from "./Diagram";
 import { Flashcards, Quiz } from "./Study";
 import { DashboardView } from "./Office";
 
 const svgSrc = (svg: string) => `data:image/svg+xml;utf8,${encodeURIComponent(/xmlns=/.test(svg) ? svg : svg.replace(/^<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"'))}`;
 
+/** A calm vertical timeline: every step is visible by its title and opens in place. No paging controls. */
 export function StepsView({ content }: { content: string }) {
-  const d = useMemo(() => parseSteps(content)!, [content]), [i, setI] = useState(0);
-  const last = d.steps.length - 1, s = d.steps[Math.min(i, last)];
+  const d = useMemo(() => parseSteps(content)!, [content]);
+  const [open, setOpen] = useState(0);
   return (
-    <div className="steps">
-      <div className="step-tabs" role="tablist" aria-label="Steps">{d.steps.map((x, k) => <button key={k} role="tab" aria-selected={k === i} aria-label={`Step ${k + 1}: ${x.title}`} onClick={() => setI(k)}>{k + 1}</button>)}</div>
-      <div className="step-body" role="tabpanel">
-        {s.svg && <img className="step-img" alt={`Illustration: ${s.title}`} src={svgSrc(s.svg)} />}
-        <h3 className="serif step-title">{s.title}</h3><p className="serif">{s.text}</p>
-      </div>
-      <div className="row-gap"><button className="btn" style={{ height: 36 }} disabled={i === 0} onClick={() => setI(i - 1)}>Back</button><button className="btn" style={{ height: 36 }} disabled={i === last} onClick={() => setI(i + 1)}>Next</button></div>
-    </div>
+    <ol className="timeline">
+      {d.steps.map((s, k) => (
+        <li key={k} className={"timeline-step" + (open === k ? " open" : "")}>
+          <button type="button" className="timeline-head" aria-expanded={open === k} onClick={() => setOpen(open === k ? -1 : k)}>
+            <span className="timeline-n" aria-hidden>{k + 1}</span>
+            <span className="grow timeline-t serif">{s.title}</span>
+            <ChevronDown size={16} strokeWidth={1.5} className="disclosure-chev" aria-hidden />
+          </button>
+          {open === k && <div className="timeline-body">
+            {s.svg && <img className="step-img" alt={`Illustration: ${s.title}`} src={svgSrc(s.svg)} />}
+            <p className="serif">{s.text}</p>
+          </div>}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -40,24 +46,11 @@ export function CalcView({ content }: { content: string }) {
   );
 }
 
-const BASIS: Record<Basis, { text: string; cls: string }> = {
-  source: { text: "From your sources", cls: "basis-source" }, estimate: { text: "AI estimate", cls: "basis-estimate" }, sample: { text: "Sample data", cls: "basis-sample" } };
-function basisOf(kind: Kind, content: string): Basis | undefined {
-  try { return kind === "chart" ? parseDashboard(content)?.basis : kind === "steps" ? parseSteps(content)?.basis : kind === "calculator" ? parseCalc(content)?.basis : undefined; } catch { return undefined; }
-}
-
 interface Props { id: string; kind: string; title: string; content: string; complete: boolean; onOpenArtifact: (id: string) => void }
 /** A visual shown inside a reply. It is not a file: it lives in the message until you choose to open it as an artifact. */
 export function VisualBlock({ id, kind, title, content, complete, onOpenArtifact }: Props) {
   const k = isKind(kind) && VISUAL_KINDS.includes(kind) ? kind : null, bad = k && complete ? validate(k, content) : null;
-  const [err, setErr] = useState(""), basis = k && complete && !bad ? basisOf(k, content) : undefined;
   const promote = async () => { if (!k) return; await promoteVisual(id, k, title, content); onOpenArtifact(id); };
-  const saveImage = async () => {
-    try {
-      if (k === "chart") await saveFile(`${safeName(title)}.png`, await chartPng(parseDashboard(content)!.charts[0]));
-      else if (k === "diagram") await saveFile(`${safeName(title)}.svg`, new Blob([await mermaidSvg(content)], { type: "image/svg+xml" }));
-    } catch (e) { setErr(`Couldn't save the image: ${(e as Error).message}`); }
-  };
   let body;
   if (!complete) body = <p className="muted v-wait">Drawing {k ? KIND_LABEL[k].toLowerCase() : "visual"}…</p>;
   else if (!k) body = <p className="muted">This reply included a visual of type "{kind}", which this app can't show.</p>;
@@ -67,12 +60,9 @@ export function VisualBlock({ id, kind, title, content, complete, onOpenArtifact
     : k === "steps" ? <StepsView content={content} /> : <CalcView content={content} />;
   return (
     <figure className="visual" aria-label={title}>
-      <figcaption><span className="v-title">{title}</span>{(complete && !bad && k) && <span className={`basis ${basis ? BASIS[basis].cls : "basis-none"}`}>{basis ? BASIS[basis].text : k === "chart" || k === "steps" || k === "calculator" ? "Basis not stated" : ""}</span>}</figcaption>
+      <figcaption><span className="v-title">{title}</span></figcaption>
       <div className="v-body">{body}</div>
-      {complete && k && !bad && <div className="v-actions">
-        <button onClick={promote}>Open as artifact</button>{(k === "chart" || k === "diagram") && <button onClick={saveImage}>Save as image</button>}
-        {err && <span role="alert" style={{ color: "var(--danger)", fontSize: 12 }}>{err}</span>}</div>}
+      {complete && k && !bad && <div className="v-actions"><button onClick={promote}>Open as artifact</button></div>}
     </figure>
   );
 }
-export const _db = db; // keeps the db import tree-shake safe for promoteVisual's side effects

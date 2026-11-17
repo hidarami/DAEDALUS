@@ -6,3 +6,7 @@ android/app/build
 android/local.properties
 *.keystore
 public/ocr
+tmp
+.env
+.env.*
+!.env.example

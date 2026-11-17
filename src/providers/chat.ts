@@ -10,7 +10,7 @@ export interface DocRef { id: string; title: string; pages: number }
 export interface Msg {
   id: string; role: "user" | "assistant"; text: string; ts: number;
   pinned?: boolean; error?: { text: string; needsKey?: boolean };
-  model?: string; docs?: DocRef[]; imgs?: string[]; cached?: boolean; finish?: "stop" | "length" | "stopped"; activity?: Activity[]; sources?: Source[]; usage?: { inTok: number; outTok: number; cost: number; cached?: number };
+  model?: string; docs?: DocRef[]; imgs?: string[]; cached?: boolean; finish?: "stop" | "length" | "stopped"; activity?: Activity[]; sources?: Source[]; reasoning?: string; usage?: { inTok: number; outTok: number; cost: number; cached?: number };
 }
 
 /** The one place that turns (provider, model, thinking) into an AI SDK model. Add providers here. */
@@ -35,7 +35,7 @@ function build(model: ModelDef, key: string, wanted: Thinking, convId?: string) 
 export const effectiveThinking = (m: ModelDef, t: Thinking): Thinking => (m.thinking.includes(t) ? t : m.default);
 export interface WireMsg { role: "user" | "assistant"; text: string; images?: { data: Uint8Array; mediaType: string }[] }
 export async function streamReply(o: {
-  model: ModelDef; thinking: Thinking; key: string; history: WireMsg[]; system?: string; tools?: ToolSet; convId?: string; signal: AbortSignal; onText: (t: string) => void;
+  model: ModelDef; thinking: Thinking; key: string; history: WireMsg[]; system?: string; tools?: ToolSet; convId?: string; signal: AbortSignal; onText: (t: string) => void; onReasoning?: (t: string) => void;
 }) {
   let failure: unknown;
   const b = build(o.model, o.key, o.thinking, o.convId);
@@ -48,11 +48,15 @@ export async function streamReply(o: {
     abortSignal: o.signal,
     onError: ({ error }) => { failure = error; },
   });
-  let text = "";
-  for await (const chunk of result.textStream) { text += chunk; o.onText(text); }
+  let text = "", reasoning = "";
+  for await (const part of result.fullStream) {
+    if (part.type === "text-delta") { text += part.text; o.onText(text); }
+    else if (part.type === "reasoning-delta") { reasoning += part.text; o.onReasoning?.(reasoning); }
+    else if (part.type === "error") failure = part.error;
+  }
   if (failure) throw failure;
   const u = await result.totalUsage, fin = await result.finishReason;
-  return { text, inTok: u.inputTokens ?? 0, outTok: u.outputTokens ?? 0, cached: u.inputTokenDetails?.cacheReadTokens ?? 0, finish: (fin === "length" ? "length" : "stop") as "length" | "stop" };
+  return { text, reasoning, inTok: u.inputTokens ?? 0, outTok: u.outputTokens ?? 0, cached: u.inputTokenDetails?.cacheReadTokens ?? 0, finish: (fin === "length" ? "length" : "stop") as "length" | "stop" };
 }
 
 /** Plain-language error for the person using the app. */

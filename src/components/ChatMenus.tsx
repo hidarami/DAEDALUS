@@ -47,25 +47,27 @@ export function ChatDropdown({ chat, temp, msgs, title, onClose, onStep, onToast
 export function ChatDialog({ chat, start = "menu", onClose, onDeleted, onMoved, onToast }: { chat: Chat; start?: Step; onClose: () => void; onDeleted: (id: string) => void; onMoved: (id: string) => void; onToast: (m: string) => void }) {
   const live = useLiveQuery(() => db.chats.get(chat.id), [chat.id]) ?? chat;
   const folders = useLiveQuery(() => db.folders.orderBy("createdAt").toArray(), []) ?? [], projects = useLiveQuery(() => db.projects.toArray(), []) ?? [];
-  const [step, setStep] = useState<Step>(start), [titleOk, setTitleOk] = useState(!!chat.title.trim()), [newFolder, setNewFolder] = useState(false);
-  const titleRef = useRef<HTMLInputElement>(null);
-  const close = () => onClose();
+  const [step, setStep] = useState<Step>(start), [newFolder, setNewFolder] = useState(false);
+  const titleRef = useRef<HTMLInputElement>(null), titleTimer = useRef<number | undefined>(undefined);
   const heading: Record<Step, string> = { menu: live.title, rename: "Rename chat", folder: "Add to folder", project: "Add to project", delete: "Delete this chat?" };
   const Row = ({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) => <button className="dlg-opt" role="radio" aria-checked={on} onClick={onClick}><span className="grow">{label}</span>{on && <Check size={18} aria-hidden />}</button>;
-  // The title field stays uncontrolled and is saved only on Save or Enter, so typing can't be garbled by re-renders.
+  // The title field stays uncontrolled and autosaves after a pause, so typing can't be garbled and there is no Save button.
   const saveTitle = async () => {
     const name = (titleRef.current?.value ?? "").replace(/\s+/g, " ").trim();
-    if (!name) return;
+    if (!name || name === live.title) return;
     await renameChat(live.id, name);
-    close();
   };
+  const scheduleTitle = () => { window.clearTimeout(titleTimer.current); titleTimer.current = window.setTimeout(() => void saveTitle(), 500); };
+  const close = async () => { window.clearTimeout(titleTimer.current); if (step === "rename") await saveTitle(); onClose(); };
   return (
     <>
       <Dialog title={heading[step]} onClose={close}>
         {step === "menu" && <div className="dlg-list">{chatOptions(live, { goStep: setStep, toast: onToast, close }).map(o => <button key={o.label} className={`dlg-opt ${o.danger ? "danger" : ""}`} onClick={() => void o.run()}>{o.icon}<span className="grow">{o.label}</span></button>)}</div>}
         {step === "rename" && <>
-          <div className="search" style={{ height: 46 }}><input ref={titleRef} autoFocus defaultValue={live.title} aria-label="Chat title" onChange={e => setTitleOk(!!e.target.value.trim())} onKeyDown={e => { if (e.key === "Enter") void saveTitle(); }} /></div>
-          <div className="dlg-actions"><button className="btn" onClick={close}>Cancel</button><button className="btn primary" disabled={!titleOk} onClick={() => void saveTitle()}>Save</button></div></>}
+          <div className="search" style={{ height: 46 }}><input ref={titleRef} autoFocus defaultValue={live.title} aria-label="Chat title"
+            onChange={scheduleTitle} onBlur={() => void saveTitle()} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} /></div>
+          <p className="dlg-hint" style={{ marginTop: 8 }}>Saved as you type.</p>
+          <div className="dlg-actions"><button className="btn primary" onClick={() => void close()}>Done</button></div></>}
         {step === "folder" && <div className="dlg-list" role="radiogroup" aria-label="Folders">
           <Row on={!live.folderId} label="No folder" onClick={async () => { await setChatFolder(live.id, undefined); close(); }} />
           {folders.map(f => <Row key={f.id} on={live.folderId === f.id} label={f.name} onClick={async () => { await setChatFolder(live.id, f.id); onToast(`Added to ${f.name}`); close(); }} />)}
