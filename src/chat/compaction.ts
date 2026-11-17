@@ -35,16 +35,17 @@ const line = (m: Msg) => {
 };
 
 /** Ask the chat model for one summary of the older span. Returns the summary and the last message it covers. */
-export async function summarizeEarlier(o: { msgs: Msg[]; model: ModelDef; key: string; signal?: AbortSignal }): Promise<{ summary: string; upTo: string; inTok: number; outTok: number } | null> {
+export async function summarizeEarlier(o: { msgs: Msg[]; model: ModelDef; key: string; signal?: AbortSignal; previousSummary?: string | null }): Promise<{ summary: string; upTo: string; inTok: number; outTok: number } | null> {
   const split = compactSplit(o.msgs);
   if (split <= 0) return null;
   const old = o.msgs.slice(0, split);
   if (estimateTokens(old) < 5000) return null;
   const transcript = old.map(line).join("\n\n");
+  const carry = o.previousSummary ? `A summary of even earlier turns is already in use:\n${o.previousSummary}\n\nFold it into the new summary so nothing important is lost.\n\n` : "";
   const r = await completeText({
     model: o.model, thinking: "off", key: o.key, signal: o.signal,
     system: SUMMARY_SYSTEM,
-    prompt: `Earlier conversation:\n\n${transcript}\n\nWrite the summary now.`,
+    prompt: `${carry}New turns to condense:\n\n${transcript}\n\nWrite the merged summary now.`,
   });
   const summary = r.text.replace(/\s+/g, " ").trim().slice(0, 4000);
   return summary ? { summary, upTo: old[old.length - 1].id, inTok: r.inTok, outTok: r.outTok } : null;

@@ -4,7 +4,7 @@ import { getKey } from "../providers/keys";
 import { estimateCost, PROVIDERS, type ModelDef } from "../providers/registry";
 import { addUsage } from "../providers/usage";
 import { getFlag } from "../settings/prefs";
-import { addMemory } from "./store";
+import { addMemory, memoryOn } from "./store";
 
 /** Remembering is automatic unless the person turns it off, and it only runs in saved chats. */
 export const autoMemoryOn = () => getFlag("memoryAuto");
@@ -33,6 +33,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 /** Read the last exchange and save up to three durable facts. Returns what was newly saved. */
 export async function autoRemember(o: { userText: string; assistantText: string; onUsage: () => void; signal?: AbortSignal }): Promise<Memory[]> {
+  if (!autoMemoryOn() || !memoryOn()) return [];
   const model = cheapestModel(); if (!model) return [];
   const existing = (await db.memories.orderBy("updatedAt").reverse().limit(40).toArray()).map(m => m.text);
   try {

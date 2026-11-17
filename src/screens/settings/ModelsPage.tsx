@@ -68,8 +68,9 @@ function SearchPanel({ onKeyChange }: { onKeyChange: (id: string) => void }) {
     setStatus({ kind: "ok", text: next ? "Saved on this device. It is used before the shared key." : "Key removed." });
   };
   const test = async () => {
+    const candidate = value.trim() || info.key;
     setStatus({ kind: "busy", text: "Searching…" });
-    try { const r = await tavilySearch("test", info.key, undefined, 1); clearSearchExhausted(); setStatus({ kind: "ok", text: `The key works (${r.length} result).` }); }
+    try { const r = await tavilySearch("test", candidate, undefined, 1); clearSearchExhausted(); setStatus({ kind: "ok", text: `The key works (${r.length} result).` }); }
     catch (e) {
       const kind = e instanceof TavilyError ? e.kind : "other";
       setStatus({ kind: "bad", text: kind === "credits"

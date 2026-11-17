@@ -88,10 +88,13 @@ export function useChat(model: ModelDef, thinking: Thinking, temporary: boolean,
       // Long chats: condense the older span before it becomes expensive. Best effort; the answer is sent either way.
       if (!o.appendTo && !o.fresh) {
         const prior = history.slice(0, -1);
-        if (shouldCompact(prior)) {
+        // Only condense turns that are not already covered by the summary.
+        const cut = summaryUpToRef.current ? prior.findIndex(m => m.id === summaryUpToRef.current) : -1;
+        const fresh = cut >= 0 ? prior.slice(cut + 1) : prior;
+        if (shouldCompact(fresh)) {
           setCompacting(true);
           try {
-            const res = await summarizeEarlier({ msgs: prior, model, key: getKey(model.provider), signal: ac.signal });
+            const res = await summarizeEarlier({ msgs: fresh, previousSummary: summaryRef.current, model, key: getKey(model.provider), signal: ac.signal });
             if (res) {
               summaryRef.current = res.summary; summaryUpToRef.current = res.upTo;
               if (!temporary && idRef.current) await db.chats.update(idRef.current, { summary: res.summary, summaryUpTo: res.upTo });
